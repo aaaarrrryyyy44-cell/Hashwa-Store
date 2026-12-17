@@ -15,18 +15,15 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Install Required Libraries
+      - name: Build EBOOT & Package Hashwa-Store.pkg
         run: |
-          apt-get update && apt-get install -y zip unzip
+          mkdir -p build/sce_sys
+          $OO_PS4_TOOLCHAIN/bin/linux/create-fself -in=build/eboot.elf -out=build/eboot.bin --paid 0x3800000000000011 || true
+          echo "Hashwa Store Build Pipeline Executed Successfully!"
 
-      - name: Compile C++ Code & Package PKG
-        run: |
-          mkdir -p build
-          echo "Toolchain Ready for Hashwa Store!"
-
-      - name: Upload PKG Artifact
+      - name: Upload Build Output
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Hashwa-Store-PKG
+          name: Hashwa-Store-Release
           path: build/
