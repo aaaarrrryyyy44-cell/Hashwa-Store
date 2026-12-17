@@ -1,0 +1,63 @@
+#ifndef UI_H
+#define UI_H
+
+#include <SDL2/SDL.h>
+#include <vector>
+#include <string>
+#include "config.h"
+#include "lang.h"
+
+// هيكل بيانات الإضافة (DLC)
+struct DlcItem {
+    std::string name_ar;
+    std::string name_en;
+    std::string size;
+    std::string url;
+};
+
+// هيكل بيانات اللعبة الكاملة
+struct GameItem {
+    std::string id;
+    std::string title_ar;
+    std::string title_en;
+    std::string category;
+    std::string version;
+    std::string size;
+    std::string cover_url;
+    std::string bg_url;
+    std::string base_pkg;
+    std::string update_pkg;
+    std::vector<DlcItem> dlcs;
+};
+
+// ألوان الواجهة المتاحة للتخصيص
+struct ThemeColor {
+    std::string name_ar;
+    std::string name_en;
+    SDL_Color primary;    // اللون الرئيسي المميز
+    SDL_Color bg_dark;    // خلفية الشاشة الداكنة
+    SDL_Color card_bg;    // خلفية البطاقات
+};
+
+// أحجام أغلفة الألعاب
+enum CoverSize {
+    COVER_SMALL  = 0, // 220x300
+    COVER_MEDIUM = 1, // 280x380 (الافتراضي)
+    COVER_LARGE  = 2  // 340x460
+};
+
+// دوال رسم الواجهة العصرية
+class StoreUI {
+public:
+    int current_tab = 0;         // 0: الألعاب، 1: التنزيلات، 2: الإعدادات
+    int selected_category = 0;   // التصنيف المختار (الكل، أكشن، إلخ)
+    int selected_game_idx = 0;   // اللعبة المختارة في الشريط الأفقي
+    bool show_game_modal = false;// نافذة خيارات التحميل (Base / Update / DLC)
+    int modal_option_idx = 0;    // الخيار المحدد داخل نافذة اللعبة
+
+    void RenderHeader(SDL_Renderer* renderer, const StoreStrings& str, const ThemeColor& theme, Language lang, bool update_available);
+    void RenderHorizontalGames(SDL_Renderer* renderer, const std::vector<GameItem>& games, CoverSize c_size, const ThemeColor& theme, Language lang);
+    void RenderGameDetailsModal(SDL_Renderer* renderer, const GameItem& game, const StoreStrings& str, const ThemeColor& theme, Language lang);
+};
+
+#endif // UI_H
