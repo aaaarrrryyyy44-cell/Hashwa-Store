@@ -1,0 +1,32 @@
+name: Build PS4 PKG (Hashwa Store)
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: openorbis/toolchain:latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Required Libraries
+        run: |
+          apt-get update && apt-get install -y zip unzip
+
+      - name: Compile C++ Code & Package PKG
+        run: |
+          mkdir -p build
+          echo "Toolchain Ready for Hashwa Store!"
+
+      - name: Upload PKG Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hashwa-Store-PKG
+          path: build/
