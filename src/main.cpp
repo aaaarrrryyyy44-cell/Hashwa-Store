@@ -414,8 +414,22 @@ int main(int argc, char* argv[]) {
                         game.bg_url = item.value("bg_url", std::string());
                         game.base_pkg = item.value("base_pkg_url", std::string());
                         game.update_pkg = item.value("update_pkg_url", std::string());
-                        if (game.item_type == "app") apps.push_back(game);
-                        else games.push_back(game);
+                        if (game.item_type == "app") {
+                            // Never show an app unless the catalog explicitly verifies support
+                            // for this console firmware. Unknown compatibility is treated as unsafe.
+                            bool firmware_verified = false;
+                            if (item.contains("supported_firmware") && item["supported_firmware"].is_array()) {
+                                for (const auto& firmware : item["supported_firmware"]) {
+                                    if (firmware.is_string() && firmware.get<std::string>() == "13.50") {
+                                        firmware_verified = true;
+                                        break;
+                                    }
+                                }
+                            }
+                            if (firmware_verified) apps.push_back(game);
+                        } else {
+                            games.push_back(game);
+                        }
                     }
                 }
                 if (startup_log.is_open()) {
