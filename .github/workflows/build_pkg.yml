@@ -11,19 +11,13 @@ jobs:
       - name: Setup OpenOrbis & PkgTool
         run: |
           sudo apt-get update -y
-          sudo apt-get install -y clang lld unzip curl python3 dotnet-runtime-8.0
+          sudo apt-get install -y clang lld unzip curl python3 dotnet-runtime-6.0
           mkdir -p /opt/oo /tmp/pkg build/sce_sys
 
-          # جلب رابط أحدث إصدار رسمي لـ OpenOrbis تلقائياً عبر GitHub API
-          OO_URL=$(curl -s https://api.github.com/repos/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/latest | grep "browser_download_url" | grep -E "linux|tar\.gz" | head -n 1 | cut -d '"' -f 4)
-          echo "Downloading OpenOrbis from: $OO_URL"
-          curl -fL "$OO_URL" -o /tmp/oo.tar.gz
+          curl -fL "https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz" -o /tmp/oo.tar.gz
           tar -xzf /tmp/oo.tar.gz -C /opt/oo
 
-          # جلب رابط أحدث إصدار رسمي لـ LibOrbisPkg تلقائياً عبر GitHub API
-          PKG_URL=$(curl -s https://api.github.com/repos/maxton/LibOrbisPkg/releases/latest | grep "browser_download_url" | grep "linux-x64.zip" | head -n 1 | cut -d '"' -f 4)
-          echo "Downloading PkgTool from: $PKG_URL"
-          curl -fL "$PKG_URL" -o /tmp/pkg.zip
+          curl -fL "https://github.com/maxton/LibOrbisPkg/releases/download/v0.2/PkgTool.Core-linux-x64.zip" -o /tmp/pkg.zip
           unzip -q /tmp/pkg.zip -d /tmp/pkg
           chmod +x /tmp/pkg/PkgTool.Core
 
@@ -31,7 +25,6 @@ jobs:
         env:
           OO_PS4_TOOLCHAIN: /opt/oo
         run: |
-          # تحديد مجلد الأدوات سواء فُك مباشرة أو داخل مجلد فرعي
           if [ ! -d "$OO_PS4_TOOLCHAIN/include" ]; then
             SUBDIR=$(find /opt/oo -maxdepth 2 -name "include" -printf "%h\n" | head -n 1)
             cp -r "$SUBDIR"/* /opt/oo/
