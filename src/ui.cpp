@@ -134,7 +134,9 @@ void RenderTopBar(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& t
         bool is_active = (ui.current_tab == i);
 
         SDL_Color bg = is_active ? SDL_Color{0, 114, 255, 220} : SDL_Color{255, 255, 255, 16};
-        DrawRect(renderer, x, y, tab_w, tab_h, bg, true);\n        const char* labels[3] = {"GAMES", "DOWNLOADS", "SETTINGS"};\n        DrawText(renderer, x + 22, y + 20, labels[i], 3, {255,255,255,255});
+        DrawRect(renderer, x, y, tab_w, tab_h, bg, true);
+        const char* labels[3] = {"GAMES", "DOWNLOADS", "SETTINGS"};
+        DrawText(renderer, x + 22, y + 20, labels[i], 3, {255,255,255,255});
 
         if (is_active) {
             DrawNeonGlow(renderer, x, y, tab_w, tab_h, cyan, purple);
@@ -180,7 +182,9 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
                 if (cover) cache[game.id] = cover;
             }
         }
-        if (cover) SDL_RenderCopy(renderer, cover, nullptr, &cover_rect);\n        DrawText(renderer, x + 20, y + card_h - 88, game.title_en.substr(0, 18), 2, {245,248,255,255});\n        DrawText(renderer, x + 20, y + card_h - 52, game.size + "  V" + game.version, 2, {150,190,220,255});
+        if (cover) SDL_RenderCopy(renderer, cover, nullptr, &cover_rect);
+        DrawText(renderer, x + 20, y + card_h - 88, game.title_en.substr(0, 18), 2, {245,248,255,255});
+        DrawText(renderer, x + 20, y + card_h - 52, game.size + "  V" + game.version, 2, {150,190,220,255});
         DrawRect(renderer, x + 20, y + card_h - 96, card_w - 40, 2, {255, 255, 255, 45}, true);
         DrawRect(renderer, x + 20, y + card_h - 70, card_w - 40, 12, {8, 12, 22, 255}, true);
         DrawRect(renderer, x + 20, y + card_h - 70, game.base_pkg.empty() ? 20 : card_w - 40, 12,
@@ -204,7 +208,11 @@ void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const
     DrawRect(renderer, mx + mw - 380, my + 50, 320, 440, {15, 22, 40, 255}, true);
     DrawRect(renderer, mx + mw - 380, my + 50, 320, 440, {0, 242, 254, 150}, false);
 
-    DrawText(renderer, mx + 70, my + 65, game.title_en.substr(0, 32), 4, {255,255,255,255});\n    DrawText(renderer, mx + 70, my + 115, "SIZE " + game.size + "  VERSION " + game.version, 3, {120,210,245,255});\n    DrawText(renderer, mx + 70, my + 165, game.category.substr(0, 28), 3, {190,195,215,255});\n\n    // Selectable package rows (Base / Update).
+    DrawText(renderer, mx + 70, my + 65, game.title_en.substr(0, 32), 4, {255,255,255,255});
+    DrawText(renderer, mx + 70, my + 115, "SIZE " + game.size + "  VERSION " + game.version, 3, {120,210,245,255});
+    DrawText(renderer, mx + 70, my + 165, game.category.substr(0, 28), 3, {190,195,215,255});
+
+    // Selectable package rows (Base / Update).
     for (int i = 0; i < 3; i++) {
         int ry = my + 280 + i * 95;
         DrawRect(renderer, mx + 60, ry, mw - 500, 74, {255, 255, 255, 16}, true);
@@ -243,7 +251,8 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
     }
 
     if (ui.show_game_modal) {
-        if (!games.empty() && ui.selected_game_idx >= 0 && ui.selected_game_idx < static_cast<int>(games.size()))\n            RenderCinematicModal(renderer, theme, games[ui.selected_game_idx], ui.modal_option_idx);
+        if (!games.empty() && ui.selected_game_idx >= 0 && ui.selected_game_idx < static_cast<int>(games.size()))
+            RenderCinematicModal(renderer, theme, games[ui.selected_game_idx], ui.modal_option_idx);
     }
 
     RenderFooterBar(renderer);
