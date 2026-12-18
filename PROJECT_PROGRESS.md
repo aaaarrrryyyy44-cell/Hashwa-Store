@@ -119,5 +119,12 @@ Resume from “Next batch — Batch 2”. Preserve the requirements above and up
   - Run #145 (50345810519) succeeded with the Arabic downloads empty-state and downloads-list UI; artifact size 243,104,925 bytes.
   - Run #139 (50345563931) succeeded with the strict 200-game/10-app catalogue validator.
   - Latest changes after run #145 (optional audio initialization, metadata cleanup, and dynamic grid centering) are still being validated in Actions run #148 (50346155925).
-- Important limits: no new PKG has been installed or exercised on the actual PS4 after these changes. Build success proves compilation and package creation only. ScePad, the audio backend, BGFT install path, downloads, and visual layout still require a physical PS4/GoldHEN test. The current package identity remains HSHW00002; the previously installed app was HSHW00001, so the new package will remain a separate tile until the old package's exact CONTENT_ID is verified.
+- Important limits: no new PKG has been installed or exercised on the actual PS4 after these changes. Build success proves compilation and package creation only. ScePad, the audio backend, BGFT install path, downloads, and visual layout still require a physical PS4/GoldHEN test. The old package identity was verified from the original pre-side-by-side workflow commit: TITLE_ID HSHW00001 and CONTENT_ID IV0000-HSHW00001_00-HASHWASTORE00001. The current build identity has now been restored to those exact values, with APP_VER 01.02, so it is intended to update the existing tile rather than create a second one.
 - Game download URLs remain intentionally blank because the user said they will add those links. The ten app package URLs are populated. GameBato is still excluded because its firmware 13.50 compatibility was not verified.
+
+## Batch 6 — restore the verified original package identity
+
+- Inspected the original identity-change commit and its parent in Git history. The parent build used TITLE_ID HSHW00001, CONTENT_ID IV0000-HSHW00001_00-HASHWASTORE00001, and the matching GP4 content ID.
+- Restored src/config.h APP_TITLE_ID, SFO TITLE_ID, SFO CONTENT_ID, GP4 --content-id, and output PKG filename to that exact original identity. No identity was guessed.
+- Kept the new app version at 1.1.0 / SFO 01.02 so the package is intended as an in-place update of the old app. Do not delete the old app before installing the verified-identity package.
+- Identity restoration commits: c98c23b (config), 8032539 (workflow ID), 4232695 (verified CONTENT_ID suffix). A fresh Actions build is required before delivering this PKG.
