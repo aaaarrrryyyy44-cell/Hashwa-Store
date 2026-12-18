@@ -81,3 +81,10 @@ Resume from “Next batch — Batch 2”. Preserve the requirements above and up
 - Current validation run: Build #56, ID `50322145945`, is in progress. Do not install artifacts from runs #53–#55.
 - Important remaining work: the C++ UI still draws four placeholder cards and only loads the Apollo BMP; it does not yet parse `games.json`, display all ten covers/names, or connect modal actions to downloads. `InstallPkgOnPS4` remains a placeholder. BTAudio4's icon source is SVG while the current image path only loads BMP, so convert/replace it before packaging.
 - Controller support is now opened in code but must be confirmed by a successful build and actual PS4 controller test. Do not claim tested until then.
+
+
+## Batch 2 continuation — installation identity alignment (2026-12-18)
+- The latest Actions run #92 (ID 50337835794) completed successfully and uploaded the Hashwa-Store-PKG artifact.
+- Audit found a package identity mismatch: param.sfo used TITLE_ID HSHW00002 and CONTENT_ID HSHW00002, while create-gp4 and the output filename still used HSHW00001.
+- Corrected both GP4 content-id and expected output filename to HSHW00002 so the package identity is consistent throughout the build.
+- Commit created for this correction; a fresh Actions build must complete successfully and its artifact must be checked before asking the user to install it.
