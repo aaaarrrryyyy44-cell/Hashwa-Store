@@ -66,6 +66,12 @@ jobs:
           python3 -m venv /tmp/arabic-env
           /tmp/arabic-env/bin/pip install --disable-pip-version-check pillow arabic-reshaper python-bidi
           /tmp/arabic-env/bin/python tools/generate_arabic_assets.py server/games.json build/assets
+          EXPECTED_CATALOG_ITEMS=$(python3 -c 'import json; print(len(json.load(open("server/games.json"))["games"]))')
+          for pattern in 'BG_*.bmp' 'AR_*_title.bmp' 'AR_*_cardtitle.bmp' 'AR_*_info.bmp' 'AR_*_description.bmp'; do
+            ACTUAL=$(find build/assets -maxdepth 1 -name "$pattern" | wc -l)
+            test "$ACTUAL" -eq "$EXPECTED_CATALOG_ITEMS" || { echo "Missing generated assets for $pattern: $ACTUAL/$EXPECTED_CATALOG_ITEMS"; exit 1; }
+          done
+          test "$(find build/assets -maxdepth 1 -name 'AR_ui_*.bmp' | wc -l)" -ge 20
           test -s build/json.hpp
           EXPECTED_COVERS=$(python3 -c 'import json; print(len(json.load(open("server/games.json", encoding="utf-8"))["games"]))')
           ACTUAL_COVERS=$(find build/assets -maxdepth 1 -name '*.bmp' ! -name 'AR_*' ! -name 'BG_*' | wc -l)
