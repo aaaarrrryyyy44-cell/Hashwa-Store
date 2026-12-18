@@ -18,6 +18,7 @@ struct DlcItem {
 // هيكل بيانات اللعبة الكاملة
 struct GameItem {
     std::string id;
+    std::string item_type;
     std::string title_ar;
     std::string title_en;
     std::string category;
@@ -53,7 +54,7 @@ enum CoverSize {
 // دوال رسم الواجهة العصرية
 class StoreUI {
 public:
-    int current_tab = 0;         // 0: الألعاب، 1: التنزيلات، 2: الإعدادات
+    int current_tab = 0;         // 0: الألعاب، 1: التطبيقات، 2: التنزيلات، 3: الإعدادات
     int selected_category = 0;   // التصنيف المختار (الكل، أكشن، إلخ)
     int selected_game_idx = 0;   // اللعبة المختارة في الشريط الأفقي
     bool show_game_modal = false;// نافذة خيارات التحميل (Base / Update / DLC)
