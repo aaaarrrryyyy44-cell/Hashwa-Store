@@ -153,13 +153,13 @@ void RenderOrbisBackground(SDL_Renderer* renderer, const GameItem* selected_game
             }
         }
         if (backdrop) {
-            SDL_SetTextureAlphaMod(backdrop, 92);
+            SDL_SetTextureAlphaMod(backdrop, 255);
             SDL_Rect full = {0, 0, SCREEN_WIDTH, SCREEN_HEIGHT};
             SDL_RenderCopy(renderer, backdrop, nullptr, &full);
         }
     }
     // Dark cinematic overlay keeps text legible over each game's changing artwork.
-    DrawRect(renderer, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, {4, 6, 12, 225}, true);
+    DrawRect(renderer, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, {4, 6, 12, 170}, true);
 
     // هالة زرقاء كهربائية في أعلى اليمين
     DrawRect(renderer, SCREEN_WIDTH - 680, 0, 680, 420, {0, 114, 255, 26}, true);
