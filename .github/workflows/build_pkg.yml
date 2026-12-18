@@ -18,6 +18,13 @@ jobs:
           curl -fL "https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz" -o /tmp/oo.tar.gz
           tar -xzf /tmp/oo.tar.gz -C /opt/oo
 
+          # create-gp4 is distributed separately from the main toolchain archive
+          curl -fL "https://github.com/OpenOrbis/create-gp4/releases/latest/download/binaries.tar.gz" -o /tmp/create-gp4.tar.gz
+          tar -xzf /tmp/create-gp4.tar.gz -C /opt/oo
+          CREATE_GP4=$(find /opt/oo -type f -name "create-gp4" | head -n 1)
+          test -n "$CREATE_GP4" || { echo "Failed to install create-gp4"; exit 1; }
+          chmod +x "$CREATE_GP4"
+
           git clone --depth 1 https://github.com/maxton/LibOrbisPkg.git /tmp/liborbispkg
           dotnet publish /tmp/liborbispkg/PkgTool.Core/PkgTool.Core.csproj -c Release -r linux-x64 --self-contained true -o /tmp/pkg
 
@@ -62,7 +69,7 @@ jobs:
           /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo CATEGORY --type Utf8 --maxsize 4 --value "gd"
           /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo APP_VER --type Utf8 --maxsize 8 --value "01.00"
           /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo VERSION --type Utf8 --maxsize 8 --value "01.00"
-          CREATE_GP4=$(find "$OO_ROOT" -type f -name "create-gp4" | head -n 1)
+          CREATE_GP4=$(find /opt/oo -type f -name "create-gp4" | head -n 1)
           test -n "$CREATE_GP4" || { echo "OpenOrbis create-gp4 tool not found"; exit 1; }
           (
             cd build
