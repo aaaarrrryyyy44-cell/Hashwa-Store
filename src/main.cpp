@@ -67,6 +67,29 @@ static void PlayUiTone(int frequency = 720, int duration_ms = 38) {
     SDL_QueueAudio(g_ui_audio, pcm.data(), static_cast<Uint32>(pcm.size() * sizeof(Sint16)));
 }
 
+static std::string LowerAscii(std::string value) {
+    std::transform(value.begin(), value.end(), value.begin(),
+        [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return value;
+}
+
+static std::vector<GameItem> FilterCatalog(const std::vector<GameItem>& source, const std::string& query) {
+    if (query.empty()) return source;
+    const std::string needle = LowerAscii(query);
+    std::vector<GameItem> filtered;
+    for (const auto& item : source) {
+        const std::string haystack = LowerAscii(item.id + " " + item.title_en + " " + item.title_ar + " " + item.category);
+        if (haystack.find(needle) != std::string::npos) filtered.push_back(item);
+    }
+    return filtered;
+}
+
+static char SearchKeyValue(int index) {
+    static const char keys[] = "0123456789QWERTYUIOPASDFGHJKL ZXCVBNM";
+    if (index >= 0 && index < 37) return keys[index];
+    return 0;
+}
+
 static int ModalOptionCount(const std::vector<GameItem>& items, int selected_index) {
     if (items.empty() || selected_index < 0 || selected_index >= static_cast<int>(items.size())) return 1;
     const GameItem& item = items[selected_index];
