@@ -90,7 +90,7 @@ def make_fallback_poster(item, item_id):
 
 labels = {
     "tab_games":"الألعاب", "tab_apps":"التطبيقات", "tab_downloads":"التنزيلات",
-    "tab_settings":"الإعدادات", "settings_title":"إعدادات المكتبة",
+    "tab_settings":"الإعدادات", "search_title":"ابحث عن لعبة أو تطبيق أو رقم CUSA", "search_hint":"اضغط OPTIONS لفتح البحث", "search_note":"× اختيار   ○ حذف   OPTIONS إنهاء البحث", "settings_title":"إعدادات المكتبة",
     "settings_language":"لغة الواجهة: العربية", "settings_theme":"تغيير لون الواجهة",
     "settings_cover":"حجم أغلفة الألعاب",
     "settings_controls":"يمين ويسار: تغيير الحجم   مثلث: اللغة   مربع: اللون",
