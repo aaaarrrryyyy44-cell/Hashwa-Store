@@ -13,13 +13,18 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
+      - name: Setup .NET Runtime
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
       - name: Setup OpenOrbis & PkgTool
         run: |
           sudo apt-get update -y
-          sudo apt-get install -y clang lld unzip curl python3 dotnet-runtime-8.0
+          sudo apt-get install -y clang lld unzip curl python3
           mkdir -p /tmp/oo /tmp/pkgtool build/sce_sys
 
-          # تحميل أدوات OpenOrbis الرسمية (create-fself / create-gp4)
+          # تحميل أدوات OpenOrbis الرسمية
           curl -L https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.3/OpenOrbis-PS4-Toolchain-v0.5.3.tar.gz -o /tmp/oo.tar.gz || true
           if [ -s /tmp/oo.tar.gz ]; then tar -xzf /tmp/oo.tar.gz -C /tmp/oo || true; fi
 
