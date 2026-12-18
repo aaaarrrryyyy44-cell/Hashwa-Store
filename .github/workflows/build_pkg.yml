@@ -49,7 +49,7 @@ jobs:
                   )
                   ok = result.returncode == 0 and os.path.getsize(output) > 1000 if os.path.exists(output) else False
               if not ok:
-                  subprocess.run(["convert", "-size", "512x512", "xc:#101a30", "BMP3:" + output], check=True)
+                  subprocess.run(["convert", "-size", "512x512", "gradient:#101a30-#273b65", "-gravity", "center", "-font", "DejaVu-Sans-Bold", "-pointsize", "42", "-fill", "white", "-annotate", "+0+0", game.get("title_en", game_id)[:18], "BMP3:" + output], check=True)
               print(("cover ready: " if ok else "cover fallback: ") + game_id)
           PY
           test -s build/json.hpp
