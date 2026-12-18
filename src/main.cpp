@@ -392,8 +392,10 @@ int main(int argc, char* argv[]) {
                             ui.selected_game_idx = (ui.selected_game_idx + game_count - (5 % game_count)) % game_count;
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
-                        if (ui.show_game_modal) ui.modal_option_idx = (ui.modal_option_idx + 1) % ModalOptionCount(active_items, ui.selected_game_idx);
-                        else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0) ui.selected_game_idx = (ui.selected_game_idx + game_count - 1) % game_count;
+                        if (ui.show_game_modal) {
+                            const int option_count = ModalOptionCount(active_items, ui.selected_game_idx);
+                            ui.modal_option_idx = (ui.modal_option_idx + option_count - 1) % option_count;
+                        } else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0) ui.selected_game_idx = (ui.selected_game_idx + game_count - 1) % game_count;
                         else if (ui.current_tab == 3) settings.cover_size = (settings.cover_size == COVER_SMALL) ? COVER_LARGE : static_cast<CoverSize>(static_cast<int>(settings.cover_size) - 1);
                         break;
                     case SDL_CONTROLLER_BUTTON_X:
