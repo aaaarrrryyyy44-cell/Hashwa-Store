@@ -53,7 +53,9 @@ jobs:
               print(("cover ready: " if ok else "cover fallback: ") + game_id)
           PY
           test -s build/json.hpp
-          test "$(find build/assets -name '*.bmp' | wc -l)" -eq 10
+          EXPECTED_COVERS=$(python3 -c 'import json; print(len(json.load(open("server/games.json", encoding="utf-8"))["games"]))')
+          ACTUAL_COVERS=$(find build/assets -maxdepth 1 -name '*.bmp' | wc -l)
+          test "$ACTUAL_COVERS" -eq "$EXPECTED_COVERS"
 
           curl -fL "https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz" -o /tmp/oo.tar.gz
           tar -xzf /tmp/oo.tar.gz -C /opt/oo
@@ -117,7 +119,9 @@ jobs:
           test -n "$CREATE_GP4" || { echo "OpenOrbis create-gp4 tool not found"; exit 1; }
           (
             cd build
-            "$CREATE_GP4" -out app.gp4 --content-id=IV0000-HSHW00001_00-HASHWASTORE00001 --files "eboot.bin sce_sys/param.sfo sce_sys/icon0.png games.json sce_module/libc.prx sce_module/libSceFios2.prx assets/APOL00004.bmp assets/SFTP00001.bmp assets/OFTP00000.bmp assets/PLTB00000.bmp assets/PLFN00000.bmp assets/SFIN00000.bmp assets/FPKP00001.bmp assets/BTAD00001.bmp assets/PS4WEBAUDIO.bmp assets/RPIN00001.bmp"
+            PACKAGE_FILES="eboot.bin sce_sys/param.sfo sce_sys/icon0.png games.json sce_module/libc.prx sce_module/libSceFios2.prx"
+            while IFS= read -r asset; do PACKAGE_FILES="$PACKAGE_FILES $asset"; done < <(find assets -maxdepth 1 -type f -name '*.bmp' | sort)
+            "$CREATE_GP4" -out app.gp4 --content-id=IV0000-HSHW00001_00-HASHWASTORE00001 --files "$PACKAGE_FILES"
           )
           /tmp/pkg/PkgTool.Core pkg_build build/app.gp4 .
           mv IV0000-HSHW00001_00-HASHWASTORE00001.pkg Hashwa-Store.pkg
