@@ -371,7 +371,7 @@ void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const
     const bool is_app = game.item_type == "app";
     const char* labels[3] = {"BASE GAME", "GAME UPDATE", "DLC / ADD-ONS"};
     const char* arabic_actions[3] = {"ui_action_base", "ui_action_update", "ui_action_dlc"};
-    const int action_count = is_app ? 1 : 3;
+    const int action_count = is_app ? 1 : (game.dlcs.empty() ? 2 : 3);
     for (int i = 0; i < action_count; i++) {
         int ry = my + 335 + i * 105;
         const bool selected = (i == selected_option) || (i == 2 && selected_option >= 2);
@@ -409,7 +409,7 @@ void RenderFooterBar(SDL_Renderer* renderer, Language lang) {
 }
 
 // دالة الرسم الرئيسية التي تُستدعى داخل حلقة main.cpp
-void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games, const std::vector<GameItem>& apps, Language lang, const std::string& download_status, const std::vector<std::string>& downloaded_packages) {
+void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games, const std::vector<GameItem>& apps, Language lang, const DownloadProgress& download_progress, const std::vector<std::string>& downloaded_packages) {
     EnableBlending(renderer);
     const std::vector<GameItem>& active_items = (ui.current_tab == 1) ? apps : games;
     const GameItem* selected_game = (!active_items.empty() && ui.selected_game_idx >= 0 && ui.selected_game_idx < static_cast<int>(active_items.size()))
@@ -421,8 +421,8 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
         RenderSearchPanel(renderer, ui, lang);
         RenderGamesGrid(renderer, ui, theme, cover_size, active_items, lang);
     } else if (ui.current_tab == 2) {
-        DrawRect(renderer, 120, 200, SCREEN_WIDTH - 240, 500, {15, 21, 38, 200}, true);
-        DrawNeonGlow(renderer, 120, 200, SCREEN_WIDTH - 240, 500, {0, 242, 254, 255}, {0, 114, 255, 255});
+        DrawRect(renderer, 120, 200, SCREEN_WIDTH - 240, 760, {15, 21, 38, 200}, true);
+        DrawNeonGlow(renderer, 120, 200, SCREEN_WIDTH - 240, 760, {0, 242, 254, 255}, {0, 114, 255, 255});
         if (lang == LANG_AR) {
             DrawArabicAsset(renderer, "ui_downloads_title", 170, 240, 1120, 76);
             DrawArabicAsset(renderer, "ui_downloads_path", 170, 320, 1120, 76);
@@ -430,24 +430,65 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
         } else {
             DrawText(renderer, 170, 255, "DOWNLOADED PKG FILES ARE SAVED TO", 4, {255,255,255,255});
             DrawText(renderer, 170, 330, "/DATA/HASHWASTORE/DOWNLOADS", 4, {120,210,245,255});
-            DrawText(renderer, 170, 385, "INSTALL THE PKG WITH GOLDHEN PACKAGE INSTALLER", 2, {190,195,215,255});
+            DrawText(renderer, 170, 385, "DOWNLOADS ARE SAVED THEN SENT TO PS4 SYSTEM INSTALLER", 2, {190,195,215,255});
         }
+        const std::string& download_status = download_progress.status;
         if (lang == LANG_AR) {
             const char* status_asset = "ui_status_ready";
-            if (download_status.find("Downloading") != std::string::npos) status_asset = "ui_status_downloading";
-            else if (download_status.find("already running") != std::string::npos) status_asset = "ui_status_busy";
-            else if (download_status.find("Installation started") != std::string::npos) status_asset = "ui_status_installing";
+            if (download_progress.active) status_asset = "ui_status_downloading";
+            else if (download_status.find("Install task submitted") != std::string::npos) status_asset = "ui_status_installing";
             else if (download_status.find("not available") != std::string::npos) status_asset = "ui_status_unavailable";
-            else if (download_status.find("not started") != std::string::npos || download_status.find("already installed") != std::string::npos || download_status.find("Could not start") != std::string::npos ||
-                     download_status.find("failed") != std::string::npos || download_status.find("Failed") != std::string::npos) status_asset = "ui_status_failed";
+            else if (download_status.find("not started") != std::string::npos ||
+                     download_status.find("already installed") != std::string::npos ||
+                     download_status.find("Could not start") != std::string::npos ||
+                     download_status.find("failed") != std::string::npos ||
+                     download_status.find("Failed") != std::string::npos) status_asset = "ui_status_failed";
             else if (download_status.find("Downloaded") != std::string::npos) status_asset = "ui_status_downloaded";
             DrawArabicAsset(renderer, status_asset, 170, 485, 900, 72);
         } else {
             DrawText(renderer, 170, 485, download_status.substr(0, 90), 2, {160,210,240,255});
         }
+
+        // Byte-based progress; when the server omits Content-Length, show bytes only.
+        if (download_progress.active) {
+            const int bar_x = 190, bar_y = 545, bar_w = SCREEN_WIDTH - 380, bar_h = 22;
+            DrawRect(renderer, bar_x, bar_y, bar_w, bar_h, {5, 10, 20, 255}, true);
+            DrawRect(renderer, bar_x, bar_y, bar_w, bar_h, {100, 150, 190, 100}, false);
+            if (download_progress.total_bytes > 0) {
+                const uint64_t bounded = std::min(download_progress.received_bytes, download_progress.total_bytes);
+                const int fill_w = static_cast<int>((static_cast<long double>(bounded) * bar_w) /
+                                                     download_progress.total_bytes);
+                if (fill_w > 0) DrawRect(renderer, bar_x, bar_y, fill_w, bar_h, {0, 210, 255, 230}, true);
+                const int percent = static_cast<int>((bounded * 100) / download_progress.total_bytes);
+                DrawText(renderer, bar_x, bar_y + 32, "PROGRESS " + std::to_string(percent) + "%  " +
+                         std::to_string(download_progress.received_bytes / (1024 * 1024)) + " MB / " +
+                         std::to_string(download_progress.total_bytes / (1024 * 1024)) + " MB  |  " +
+                         std::to_string(download_progress.speed_bytes_per_second / (1024.0 * 1024.0)).substr(0, 4) + " MB/S",
+                         2, {190,225,245,255});
+            } else {
+                DrawText(renderer, bar_x, bar_y + 32, "RECEIVED " +
+                         std::to_string(download_progress.received_bytes / (1024 * 1024)) +
+                         " MB  |  " +
+                         std::to_string(download_progress.speed_bytes_per_second / (1024.0 * 1024.0)).substr(0, 4) +
+                         " MB/S  |  SERVER SIZE UNKNOWN", 2, {190,225,245,255});
+            }
+        }
+
+        const int package_count = std::min(8, static_cast<int>(downloaded_packages.size()));
+        for (int i = 0; i < package_count; ++i) {
+            DrawText(renderer, 190, 625 + i * 38, downloaded_packages[i].substr(0, 84), 2,
+                     {190,220,245,255});
+        }
+        if (downloaded_packages.empty()) {
+            if (lang == LANG_AR) DrawArabicAsset(renderer, "ui_downloads_empty", 170, 625, 1000, 52);
+            else DrawText(renderer, 190, 625, "NO DOWNLOADED PACKAGES YET", 2, {135,165,195,255});
+        }
     } else if (ui.current_tab == 3) {
         DrawRect(renderer, 120, 200, SCREEN_WIDTH - 240, 500, {15, 21, 38, 200}, true);
         DrawNeonGlow(renderer, 120, 200, SCREEN_WIDTH - 240, 500, {0, 242, 254, 255}, {139, 92, 246, 255});
+        const int setting_y[3] = {325, 405, 485};
+        const int safe_setting_index = std::max(0, std::min(2, ui.settings_index));
+        DrawRect(renderer, 150, setting_y[safe_setting_index], 1500, 68, {0,242,254,65}, false);
         if (lang == LANG_AR) {
             DrawArabicAsset(renderer, "ui_settings_title", 170, 240, 1120, 76);
             DrawArabicAsset(renderer, "ui_settings_cover", 170, 325, 1120, 72);
@@ -457,9 +498,9 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
             DrawText(renderer, 170, 650, "ABDALMJEED AJEAN 506", 3, {0,242,254,255});
         } else {
             DrawText(renderer, 170, 250, "SETTINGS", 4, {255,255,255,255});
-            DrawText(renderer, 170, 330, "DPAD LEFT / RIGHT : COVER SIZE", 3, {220,225,240,255});
-            DrawText(renderer, 170, 405, "Y BUTTON : SWITCH LANGUAGE", 3, {220,225,240,255});
-            DrawText(renderer, 170, 480, "X BUTTON : CHANGE THEME COLOR", 3, {220,225,240,255});
+            DrawText(renderer, 170, 330, "COVER SIZE : DPAD LEFT / RIGHT", 3, {220,225,240,255});
+            DrawText(renderer, 170, 405, "LANGUAGE : DPAD LEFT / RIGHT", 3, {220,225,240,255});
+            DrawText(renderer, 170, 480, "THEME COLOR : DPAD LEFT / RIGHT", 3, {220,225,240,255});
             DrawText(renderer, 170, 650, "ABDALMJEED AJEAN 506", 3, {0,242,254,255});
         }
     }

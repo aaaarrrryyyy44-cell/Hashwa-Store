@@ -18,8 +18,8 @@ if len(ids) != len(set(ids)):
 
 apps = [item for item in items if item.get("item_type") == "app"]
 games = [item for item in items if item.get("item_type") != "app"]
-if len(games) != 200:
-    raise SystemExit(f"expected 200 games, found {len(games)}")
+if not games:
+    raise SystemExit("catalogue must contain at least one game with cover artwork")
 # Apps are optional. Only include an app when its compatibility is explicitly
 # verified for the target PS4 firmware; an empty apps section is valid.
 for app in apps:
@@ -33,6 +33,11 @@ for item in items:
     for field in required:
         if not str(item.get(field, "")).strip():
             raise SystemExit(f"{item['id']} is missing {field}")
+
+for game in games:
+    cover = str(game.get("cover_url", "")).strip()
+    if not cover.startswith(("https://", "http://")):
+        raise SystemExit("game " + str(game.get("id", "")) + " has no valid cover_url")
 
 for app in apps:
     for field in ("cover_url", "base_pkg_url"):

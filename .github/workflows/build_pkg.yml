@@ -1,6 +1,8 @@
 name: Build PS4 PKG
 on:
   push:
+    branches: [ "main", "fix/**" ]
+  pull_request:
     branches: [ "main" ]
   workflow_dispatch:
 jobs:
@@ -50,31 +52,36 @@ jobs:
                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
                   )
                   ok = result.returncode == 0 and os.path.getsize(output) > 1000 if os.path.exists(output) else False
-              if not ok:
-                  subprocess.run(
-                      ["convert", "-size", "256x360", "gradient:#101a30-#273b65", "BMP3:" + output],
-                      check=True
-                  )
-                  open("/tmp/" + game_id + ".cover_fallback", "w").close()
-              return ("cover ready: " if ok else "cover fallback: ") + game_id
+              if not ok and os.path.exists(output):
+                  os.remove(output)
+              return (game_id, ok)
 
           with ThreadPoolExecutor(max_workers=12) as pool:
-              for result in pool.map(make_cover, games):
-                  print(result)
+              results = list(pool.map(make_cover, games))
+          valid_ids = {game_id for game_id, ok in results if ok}
+          for game_id, ok in results:
+              print(("cover ready: " if ok else "cover skipped (no valid artwork): ") + game_id)
+          games = [game for game in games if game["id"] in valid_ids]
+          if not games:
+              raise SystemExit("No catalogue games have a downloadable valid cover")
+          with open("build/games.json", "w", encoding="utf-8") as f:
+              json.dump({"store_name": "مكتبة حشوه", "store_version": "1.1.0",
+                         "last_updated": "2026-12-19", "games": games},
+                        f, ensure_ascii=False, indent=2)
           PY
-          python3 tools/validate_catalog.py server/games.json
+          python3 tools/validate_catalog.py build/games.json
           python3 tools/validate_package_identity.py src/config.h .github/workflows/build_pkg.yml
           python3 -m venv /tmp/arabic-env
           /tmp/arabic-env/bin/pip install --disable-pip-version-check pillow arabic-reshaper python-bidi
-          /tmp/arabic-env/bin/python tools/generate_arabic_assets.py server/games.json build/assets
-          EXPECTED_CATALOG_ITEMS=$(python3 -c 'import json; print(len(json.load(open("server/games.json"))["games"]))')
+          /tmp/arabic-env/bin/python tools/generate_arabic_assets.py build/games.json build/assets
+          EXPECTED_CATALOG_ITEMS=$(python3 -c 'import json; print(len(json.load(open("build/games.json", encoding="utf-8"))["games"]))')
           for pattern in 'BG_*.bmp' 'AR_*_title.bmp' 'AR_*_cardtitle.bmp' 'AR_*_info.bmp' 'AR_*_description.bmp'; do
             ACTUAL=$(find build/assets -maxdepth 1 -name "$pattern" ! -name "AR_ui_*" | wc -l)
             test "$ACTUAL" -eq "$EXPECTED_CATALOG_ITEMS" || { echo "Missing generated assets for $pattern: $ACTUAL/$EXPECTED_CATALOG_ITEMS"; exit 1; }
           done
           test "$(find build/assets -maxdepth 1 -name 'AR_ui_*.bmp' | wc -l)" -ge 20
           test -s build/json.hpp
-          EXPECTED_COVERS=$(python3 -c 'import json; print(len(json.load(open("server/games.json", encoding="utf-8"))["games"]))')
+          EXPECTED_COVERS=$(python3 -c 'import json; print(len(json.load(open("build/games.json", encoding="utf-8"))["games"]))')
           ACTUAL_COVERS=$(find build/assets -maxdepth 1 -name '*.bmp' ! -name 'AR_*' ! -name 'BG_*' | wc -l)
           test "$ACTUAL_COVERS" -eq "$EXPECTED_COVERS"
 
