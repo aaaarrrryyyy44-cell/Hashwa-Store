@@ -8,20 +8,34 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
-      - name: Setup Tools
+      - name: Setup OpenOrbis & PkgTool
         run: |
           sudo apt-get update -y
-          sudo apt-get install -y clang lld unzip curl python3 dotnet-runtime-6.0
+          sudo apt-get install -y clang lld unzip curl python3 dotnet-runtime-8.0
           mkdir -p /opt/oo /tmp/pkg build/sce_sys
-          curl -L https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.3/OpenOrbis-PS4-Toolchain-v0.5.3.tar.gz -o /tmp/oo.tgz
-          tar -xzf /tmp/oo.tgz -C /opt/oo
-          curl -L https://github.com/maxton/LibOrbisPkg/releases/download/v0.2/PkgTool.Core-linux-x64.zip -o /tmp/pkg.zip
+
+          # جلب رابط أحدث إصدار رسمي لـ OpenOrbis تلقائياً عبر GitHub API
+          OO_URL=$(curl -s https://api.github.com/repos/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/latest | grep "browser_download_url" | grep -E "linux|tar\.gz" | head -n 1 | cut -d '"' -f 4)
+          echo "Downloading OpenOrbis from: $OO_URL"
+          curl -fL "$OO_URL" -o /tmp/oo.tar.gz
+          tar -xzf /tmp/oo.tar.gz -C /opt/oo
+
+          # جلب رابط أحدث إصدار رسمي لـ LibOrbisPkg تلقائياً عبر GitHub API
+          PKG_URL=$(curl -s https://api.github.com/repos/maxton/LibOrbisPkg/releases/latest | grep "browser_download_url" | grep "linux-x64.zip" | head -n 1 | cut -d '"' -f 4)
+          echo "Downloading PkgTool from: $PKG_URL"
+          curl -fL "$PKG_URL" -o /tmp/pkg.zip
           unzip -q /tmp/pkg.zip -d /tmp/pkg
           chmod +x /tmp/pkg/PkgTool.Core
+
       - name: Compile EBOOT
         env:
           OO_PS4_TOOLCHAIN: /opt/oo
         run: |
+          # تحديد مجلد الأدوات سواء فُك مباشرة أو داخل مجلد فرعي
+          if [ ! -d "$OO_PS4_TOOLCHAIN/include" ]; then
+            SUBDIR=$(find /opt/oo -maxdepth 2 -name "include" -printf "%h\n" | head -n 1)
+            cp -r "$SUBDIR"/* /opt/oo/
+          fi
           clang++ --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables \
             -I"$OO_PS4_TOOLCHAIN/include" \
             -I"$OO_PS4_TOOLCHAIN/include/c++/v1" \
@@ -30,7 +44,9 @@ jobs:
             -Wl,--build-id=none \
             "$OO_PS4_TOOLCHAIN/lib/crt1.o" \
             src/main.cpp src/ui.cpp -lkernel -lc -lc++ -o build/eboot.oelf
+          chmod +x "$OO_PS4_TOOLCHAIN/bin/linux/create-fself"
           "$OO_PS4_TOOLCHAIN/bin/linux/create-fself" -in=build/eboot.oelf --out=build/eboot.bin --eboot=build/eboot.bin
+
       - name: Make PKG
         run: |
           python3 -c 'import zlib,struct;r=b"".join(b"\x00"+b"\x00\x70\xd1"*512 for _ in range(512));c=lambda t,d:struct.pack("!I",len(d))+t+d+struct.pack("!I",zlib.crc32(t+d)&0xffffffff);open("build/sce_sys/icon0.png","wb").write(b"\x89PNG\r\n\x1a\n"+c(b"IHDR",struct.pack("!IIBBBBB",512,512,8,2,0,0,0))+c(b"IDAT",zlib.compress(r))+c(b"IEND",b""))'
@@ -44,6 +60,7 @@ jobs:
           /tmp/pkg/PkgTool.Core pkg_makegp4 --content-id IV0000-HSHW00001_00-HASHWASTORE00001 build/ build/app.gp4
           /tmp/pkg/PkgTool.Core pkg_build build/app.gp4 .
           mv IV0000-HSHW00001_00-HASHWASTORE00001.pkg Hashwa-Store.pkg
+
       - uses: actions/upload-artifact@v4
         with:
           name: Hashwa-Store-PKG
