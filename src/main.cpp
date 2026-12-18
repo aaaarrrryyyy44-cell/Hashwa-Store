@@ -49,10 +49,8 @@ static bool InitializeNetwork() {
         g_net_pool = -1;
         return false;
     }
-    sceHttpSetAutoRedirect(g_http_template, 1);
     sceHttpSetConnectTimeOut(g_http_template, 20000000);
     sceHttpSetSendTimeOut(g_http_template, 30000000);
-    sceHttpSetRecvTimeOut(g_http_template, 30000000);
     return true;
 }
 
