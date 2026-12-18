@@ -47,5 +47,9 @@ Last updated: 2026-12-18
 - Corrected `.github/workflows/build_pkg.yml` again: download and extract the official `OpenOrbis/create-gp4` Linux binaries release separately, then locate and execute it from `/opt/oo`.
 - Latest workflow fix commit: `f74589653545b2b14f905785801fa64646d9f1f3`. Awaiting its Actions run; no PKG artifact is verified yet.
 
+- Actions run `50291615888` (run #41) failed at `Make PKG` with `Exec format error`: the search selected `/opt/oo/bin/macos/create-gp4` on the Ubuntu runner. The Linux build binary is available separately under `bin/linux`.
+- Fixed the workflow to select only a path matching `*/bin/linux/create-gp4`. Commit: `a67749a24a4fc0adde5268d22a380ea875082e2b`.
+- Awaiting validation of the new run; no PKG artifact has been verified yet.
+
 ## Resume instruction
 Resume from “Next batch — Batch 2”. Preserve the requirements above and update this file after each completed batch.
