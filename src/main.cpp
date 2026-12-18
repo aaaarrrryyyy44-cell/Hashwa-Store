@@ -94,10 +94,11 @@ static int ModalOptionCount(const std::vector<GameItem>& items, int selected_ind
     if (items.empty() || selected_index < 0 || selected_index >= static_cast<int>(items.size())) return 1;
     const GameItem& item = items[selected_index];
     if (item.item_type == "app") return 1;
-    return 2 + std::max(1, static_cast<int>(item.dlcs.size()));
+    return 2 + static_cast<int>(item.dlcs.size());
 }
 
 static int g_net_pool = -1;
+static bool g_net_initialized = false;
 static int g_http_ctx = -1;
 static int g_http_template = -1;
 
@@ -106,6 +107,7 @@ static bool InitializeNetwork() {
     if (sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_SSL) < 0) return false;
     if (sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_HTTP) < 0) return false;
     if (sceNetInit() < 0) return false;
+    g_net_initialized = true;
 
     g_net_pool = sceNetPoolCreate("HashwaStoreNet", 256 * 1024, 0);
     if (g_net_pool < 0) return false;
@@ -141,7 +143,7 @@ static void ShutdownNetwork() {
     if (g_http_ctx >= 0) sceHttpTerm(g_http_ctx);
     if (g_net_pool >= 0) sceNetPoolDestroy(g_net_pool);
     g_http_template = g_http_ctx = g_net_pool = -1;
-    sceNetTerm();
+    if (g_net_initialized) { sceNetTerm(); g_net_initialized = false; }
 }
 
 // لا نعتبر الطلب ناجحاً إلا بعد HTTP 200 وقراءة بيانات فعلية دون خطأ.
@@ -159,9 +161,11 @@ static bool HttpDownloadFile(const std::string& url, const std::string& output_p
 
     bool success = false;
     int statusCode = 0;
+    const std::string temp_path = output_path + ".tmp";
+    remove(temp_path.c_str());
     if (sceHttpSendRequest(reqId, NULL, 0) >= 0 &&
         sceHttpGetStatusCode(reqId, &statusCode) >= 0 && statusCode == 200) {
-        std::ofstream file(output_path.c_str(), std::ios::binary | std::ios::trunc);
+        std::ofstream file(temp_path.c_str(), std::ios::binary | std::ios::trunc);
         if (file.is_open()) {
             unsigned char buffer[32768];
             long long totalBytes = 0;
@@ -174,12 +178,19 @@ static bool HttpDownloadFile(const std::string& url, const std::string& output_p
             }
             file.close();
             success = !readError && readBytes == 0 && totalBytes > 0;
-            if (!success) remove(output_path.c_str());
         }
     }
 
     sceHttpDeleteRequest(reqId);
     sceHttpDeleteConnection(connId);
+    if (success) {
+        if (std::rename(temp_path.c_str(), output_path.c_str()) != 0) {
+            remove(temp_path.c_str());
+            success = false;
+        }
+    } else {
+        remove(temp_path.c_str());
+    }
     return success;
 }
 
@@ -411,6 +422,7 @@ int main(int argc, char* argv[]) {
                             }
                         }
                         game.cover_url = item.value("cover_url", std::string());
+                        if (game.item_type != "app" && game.cover_url.empty()) continue;
                         game.bg_url = item.value("bg_url", std::string());
                         game.base_pkg = item.value("base_pkg_url", std::string());
                         game.update_pkg = item.value("update_pkg_url", std::string());
@@ -654,14 +666,22 @@ int main(int argc, char* argv[]) {
                     case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
                         if (ui.show_game_modal) ui.modal_option_idx = (ui.modal_option_idx + 1) % ModalOptionCount(active_items, ui.selected_game_idx);
                         else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0) ui.selected_game_idx = (ui.selected_game_idx + 1) % game_count;
-                        else if (ui.current_tab == 3) settings.cover_size = (settings.cover_size == COVER_LARGE) ? COVER_SMALL : static_cast<CoverSize>(static_cast<int>(settings.cover_size) + 1);
+                        else if (ui.current_tab == 3) { if (ui.settings_index == 0) settings.cover_size = (settings.cover_size == COVER_LARGE) ? COVER_SMALL : static_cast<CoverSize>(static_cast<int>(settings.cover_size) + 1); else if (ui.settings_index == 1) settings.current_lang = (settings.current_lang == LANG_AR) ? LANG_EN : LANG_AR; else settings.theme_index = (settings.theme_index + 1) % settings.themes.size(); settings.Save(); }
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_DOWN:
-                        if (!ui.show_game_modal && (ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0)
+                        if (ui.show_game_modal) {
+                            const int count = ModalOptionCount(active_items, ui.selected_game_idx);
+                            if (count > 0) ui.modal_option_idx = (ui.modal_option_idx + 1) % count;
+                        } else if (ui.current_tab == 3) ui.settings_index = (ui.settings_index + 1) % 3;
+                        else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0)
                             ui.selected_game_idx = (ui.selected_game_idx + 5) % game_count;
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_UP:
-                        if (!ui.show_game_modal && (ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0)
+                        if (ui.show_game_modal) {
+                            const int count = ModalOptionCount(active_items, ui.selected_game_idx);
+                            if (count > 0) ui.modal_option_idx = (ui.modal_option_idx + count - 1) % count;
+                        } else if (ui.current_tab == 3) ui.settings_index = (ui.settings_index + 2) % 3;
+                        else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0)
                             ui.selected_game_idx = (ui.selected_game_idx + game_count - (5 % game_count)) % game_count;
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
@@ -669,7 +689,7 @@ int main(int argc, char* argv[]) {
                             const int option_count = ModalOptionCount(active_items, ui.selected_game_idx);
                             ui.modal_option_idx = (ui.modal_option_idx + option_count - 1) % option_count;
                         } else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0) ui.selected_game_idx = (ui.selected_game_idx + game_count - 1) % game_count;
-                        else if (ui.current_tab == 3) settings.cover_size = (settings.cover_size == COVER_SMALL) ? COVER_LARGE : static_cast<CoverSize>(static_cast<int>(settings.cover_size) - 1);
+                        else if (ui.current_tab == 3) { if (ui.settings_index == 0) settings.cover_size = (settings.cover_size == COVER_SMALL) ? COVER_LARGE : static_cast<CoverSize>(static_cast<int>(settings.cover_size) - 1); else if (ui.settings_index == 1) settings.current_lang = (settings.current_lang == LANG_AR) ? LANG_EN : LANG_AR; else settings.theme_index = (settings.theme_index + settings.themes.size() - 1) % settings.themes.size(); settings.Save(); }
                         break;
                     case SDL_CONTROLLER_BUTTON_START:
                         if (ui.current_tab == 0 || ui.current_tab == 1) {
