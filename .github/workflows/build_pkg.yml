@@ -8,6 +8,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
+
       - name: Setup OpenOrbis & Build PkgTool
         run: |
           sudo apt-get update -y
@@ -23,21 +24,32 @@ jobs:
       - name: Compile EBOOT
         run: |
           CRT_PATH=$(find /opt/oo -name "crt1.o" | head -n 1)
-          OO_DIR=$(dirname "$(dirname "$CRT_PATH")")
-          echo "Found OpenOrbis at: $OO_DIR"
+          OO_LIB=$(dirname "$CRT_PATH")
+          OO_ROOT=$(dirname "$OO_LIB")
+          echo "Found OpenOrbis at: $OO_ROOT"
 
-          clang++ --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables \
-            -I"$OO_DIR/include" \
-            -I"$OO_DIR/include/c++/v1" \
-            -L"$OO_DIR/lib" \
-            -Wl,-T"$OO_DIR/link.x" \
-            -Wl,--build-id=none \
-            "$OO_DIR/lib/crt1.o" \
-            src/main.cpp src/ui.cpp -lkernel -lc -lc++ -o build/eboot.oelf
+          clang++ --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c \
+            -I"$OO_ROOT/include" \
+            -I"$OO_ROOT/include/c++/v1" \
+            -I"$OO_ROOT/include/SDL2" \
+            src/main.cpp -o build/main.o
 
-          FSELF_BIN=$(find /opt/oo -name "create-fself" | head -n 1)
-          chmod +x "$FSELF_BIN"
-          "$FSELF_BIN" -in=build/eboot.oelf --out=build/eboot.bin --eboot=build/eboot.bin
+          clang++ --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c \
+            -I"$OO_ROOT/include" \
+            -I"$OO_ROOT/include/c++/v1" \
+            -I"$OO_ROOT/include/SDL2" \
+            src/ui.cpp -o build/ui.o
+
+          ld.lld -m elf_x86_64 -pie --script "$OO_ROOT/link.x" --eh-frame-hdr \
+            -L"$OO_LIB" \
+            "$OO_LIB/crt1.o" \
+            build/main.o build/ui.o \
+            -o build/eboot.oelf \
+            -lSDL2 -lSceSysmodule -lSceNet -lSceHttp -lScePad -lSceVideoOut -lSceUserService -lkernel -lc -lc++
+
+          CREATE_FSELF=$(find "$OO_ROOT" -name "create-fself" | head -n 1)
+          chmod +x "$CREATE_FSELF"
+          "$CREATE_FSELF" -in=build/eboot.oelf --out=build/eboot.bin --eboot=build/eboot.bin
 
       - name: Make PKG
         run: |
