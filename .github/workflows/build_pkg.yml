@@ -13,7 +13,8 @@ jobs:
         run: |
           sudo apt-get update -y
           sudo apt-get install -y clang lld unzip curl python3 git dotnet-sdk-8.0 imagemagick
-          mkdir -p /opt/oo /tmp/pkg build/sce_sys build/sce_module build/assets build/server\n          cp server/games.json build/server/games.json
+          mkdir -p /opt/oo /tmp/pkg build/sce_sys build/sce_module build/assets build/server
+          cp server/games.json build/server/games.json
 
           # Bundle the runtime PRX modules used by the official OpenOrbis samples.
           # Pin the source revision so builds remain reproducible.
@@ -100,7 +101,9 @@ jobs:
 
       - name: Make PKG
         run: |
-          python3 -c 'import zlib,struct;r=b"".join(b"\x00"+b"\x00\x70\xd1"*512 for _ in range(512));c=lambda t,d:struct.pack("!I",len(d))+t+d+struct.pack("!I",zlib.crc32(t+d)&0xffffffff);open("build/sce_sys/icon0.png","wb").write(b"\x89PNG\r\n\x1a\n"+c(b"IHDR",struct.pack("!IIBBBBB",512,512,8,2,0,0,0))+c(b"IDAT",zlib.compress(r))+c(b"IEND",b""))'
+          python3 -c 'import zlib,struct;r=b"".join(b"\x00"+b"\x00\x70\xd1"*512 for _ in range(512));c=lambda t,d:struct.pack("!I",len(d))+t+d+struct.pack("!I",zlib.crc32(t+d)&0xffffffff);open("build/sce_sys/icon0.png","wb").write(b"\x89PNG\r
+\x1a
+"+c(b"IHDR",struct.pack("!IIBBBBB",512,512,8,2,0,0,0))+c(b"IDAT",zlib.compress(r))+c(b"IEND",b""))'
           /tmp/pkg/PkgTool.Core sfo_new build/sce_sys/param.sfo
           /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo APP_TYPE --type Integer --maxsize 4 --value 1
           /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo ATTRIBUTE --type Integer --maxsize 4 --value 0
