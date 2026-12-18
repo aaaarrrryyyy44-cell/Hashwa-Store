@@ -358,7 +358,7 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
         RenderGamesGrid(renderer, ui, theme, cover_size, active_items, lang);
     } else if (ui.current_tab == 2) {
         DrawRect(renderer, 120, 200, SCREEN_WIDTH - 240, 500, {15, 21, 38, 200}, true);
-        DrawNeonGlow(renderer, 120, 200, SCREEN_WIDTH - 240, 390, {0, 242, 254, 255}, {0, 114, 255, 255});
+        DrawNeonGlow(renderer, 120, 200, SCREEN_WIDTH - 240, 500, {0, 242, 254, 255}, {0, 114, 255, 255});
         if (lang == LANG_AR) {
             DrawArabicAsset(renderer, "ui_downloads_title", 170, 240, 1120, 76);
             DrawArabicAsset(renderer, "ui_downloads_path", 170, 320, 1120, 76);
@@ -378,7 +378,7 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
             DrawText(renderer, 170, 485, download_status.substr(0, 90), 2, {160,210,240,255});
         }
     } else if (ui.current_tab == 3) {
-        DrawRect(renderer, 120, 200, SCREEN_WIDTH - 240, 390, {15, 21, 38, 200}, true);
+        DrawRect(renderer, 120, 200, SCREEN_WIDTH - 240, 500, {15, 21, 38, 200}, true);
         DrawNeonGlow(renderer, 120, 200, SCREEN_WIDTH - 240, 500, {0, 242, 254, 255}, {139, 92, 246, 255});
         if (lang == LANG_AR) {
             DrawArabicAsset(renderer, "ui_settings_title", 170, 240, 1120, 76);
