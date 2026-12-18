@@ -7,6 +7,7 @@
 struct StoreStrings {
     std::string store_title;
     std::string tab_games;
+    std::string tab_apps;
     std::string tab_downloads;
     std::string tab_settings;
     std::string btn_download_base;
@@ -29,6 +30,7 @@ inline StoreStrings GetStrings(Language lang) {
     if (lang == LANG_AR) {
         s.store_title         = "مكتبة حشوه";
         s.tab_games           = "الألعاب";
+        s.tab_apps            = "التطبيقات";
         s.tab_downloads       = "التنزيلات";
         s.tab_settings        = "الإعدادات";
         s.btn_download_base   = "تحميل اللعبة الأساسية";
@@ -47,6 +49,7 @@ inline StoreStrings GetStrings(Language lang) {
     } else {
         s.store_title         = "Hashwa Store";
         s.tab_games           = "Games";
+        s.tab_apps            = "Apps";
         s.tab_downloads       = "Downloads";
         s.tab_settings        = "Settings";
         s.btn_download_base   = "Download Base Game";
