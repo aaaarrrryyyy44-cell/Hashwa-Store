@@ -12,8 +12,8 @@ jobs:
       - name: Setup OpenOrbis & Build PkgTool
         run: |
           sudo apt-get update -y
-          sudo apt-get install -y clang lld unzip curl python3 git dotnet-sdk-8.0
-          mkdir -p /opt/oo /tmp/pkg build/sce_sys build/sce_module
+          sudo apt-get install -y clang lld unzip curl python3 git dotnet-sdk-8.0 imagemagick
+          mkdir -p /opt/oo /tmp/pkg build/sce_sys build/sce_module build/assets
 
           # Bundle the runtime PRX modules used by the official OpenOrbis samples.
           # Pin the source revision so builds remain reproducible.
@@ -22,6 +22,11 @@ jobs:
           curl -fL "https://raw.githubusercontent.com/OpenOrbis/OpenOrbis-PS4-Toolchain/$OO_SAMPLE_REV/samples/piglet/sce_module/libSceFios2.prx" -o build/sce_module/libSceFios2.prx
           test -s build/sce_module/libc.prx
           test -s build/sce_module/libSceFios2.prx
+
+          # Package a real game cover as BMP so SDL2 can display it without SDL_image.
+          curl -fL "https://raw.githubusercontent.com/bucanero/apollo-ps4/main/data/icon0.png" -o /tmp/apollo-cover.png
+          convert /tmp/apollo-cover.png -resize 512x512^ -gravity center -extent 512x512 BMP3:build/assets/apollo.bmp
+          test -s build/assets/apollo.bmp
 
           curl -fL "https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz" -o /tmp/oo.tar.gz
           tar -xzf /tmp/oo.tar.gz -C /opt/oo
@@ -85,7 +90,7 @@ jobs:
           test -n "$CREATE_GP4" || { echo "OpenOrbis create-gp4 tool not found"; exit 1; }
           (
             cd build
-            "$CREATE_GP4" -out app.gp4 --content-id=IV0000-HSHW00001_00-HASHWASTORE00001 --files "eboot.bin sce_sys/param.sfo sce_sys/icon0.png sce_module/libc.prx sce_module/libSceFios2.prx"
+            "$CREATE_GP4" -out app.gp4 --content-id=IV0000-HSHW00001_00-HASHWASTORE00001 --files "eboot.bin sce_sys/param.sfo sce_sys/icon0.png sce_module/libc.prx sce_module/libSceFios2.prx assets/apollo.bmp"
           )
           /tmp/pkg/PkgTool.Core pkg_build build/app.gp4 .
           mv IV0000-HSHW00001_00-HASHWASTORE00001.pkg Hashwa-Store.pkg
