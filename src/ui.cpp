@@ -306,8 +306,8 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
         else { DrawRect(renderer, poster.x, poster.y, poster.w, poster.h, {22,35,58,255}, true); DrawText(renderer, poster.x + 20, poster.y + poster.h / 2, "HASHWA", 2, {110,190,230,255}); }
         DrawRect(renderer, poster.x, poster.y, poster.w, poster.h, {255,255,255, selected ? Uint8(90) : Uint8(35)}, false);
         const int title_y = y + poster_h + 27;
-        const std::string title = lang == LANG_AR && !game.title_ar.empty() ? game.title_ar : game.title_en;
-        DrawText(renderer, x + 16, title_y, title.substr(0, 24), 2, {248,250,255,255});
+        if (lang == LANG_AR) DrawArabicAsset(renderer, game.id + "_cardtitle", x + 16, title_y - 5, card_w - 32, 32);
+        else DrawText(renderer, x + 16, title_y, game.title_en.substr(0, 24), 2, {248,250,255,255});
         DrawRect(renderer, x + 16, title_y + 23, card_w - 32, 1, {255,255,255,32}, true);
         const std::string meta = (game.size.empty() ? "SIZE N/A" : "SIZE " + game.size.substr(0, 12)) + "   " + (game.version.empty() ? "VERSION N/A" : "V " + game.version.substr(0, 10));
         DrawText(renderer, x + 16, title_y + 35, meta.substr(0, 42), 1, {155,190,220,255});
