@@ -21,7 +21,7 @@
 #include "settings.h"
 
 // تعريف الدالة الموجودة في ui.cpp
-void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games, const std::vector<GameItem>& apps);
+void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games, const std::vector<GameItem>& apps, Language lang, const std::string& download_status);
 
 // اتصال شبكة موحد للمكتبة: تحميل وحدات النظام ثم تهيئة Net و HTTP مرة واحدة.
 static SDL_AudioDeviceID g_ui_audio = 0;
@@ -35,6 +35,13 @@ static void PlayUiTone(int frequency = 720, int duration_ms = 38) {
         pcm[i] = static_cast<Sint16>(std::sin(6.2831853f * frequency * i / sample_rate) * 5000.0f * envelope);
     }
     SDL_QueueAudio(g_ui_audio, pcm.data(), static_cast<Uint32>(pcm.size() * sizeof(Sint16)));
+}
+
+static int ModalOptionCount(const std::vector<GameItem>& items, int selected_index) {
+    if (items.empty() || selected_index < 0 || selected_index >= static_cast<int>(items.size())) return 1;
+    const GameItem& item = items[selected_index];
+    if (item.item_type == "app") return 1;
+    return 2 + std::max(1, static_cast<int>(item.dlcs.size()));
 }
 
 static int g_net_pool = -1;
@@ -359,7 +366,7 @@ int main(int argc, char* argv[]) {
                 controller = nullptr;
             }
             if (event.type == SDL_CONTROLLERBUTTONDOWN) {
-                PlayUiTone(760, 32);
+                PlayUiTone(event.cbutton.button == SDL_CONTROLLER_BUTTON_A ? 880 : (event.cbutton.button == SDL_CONTROLLER_BUTTON_B ? 420 : 680), 34);
                 const std::vector<GameItem>& active_items = (ui.current_tab == 1) ? apps : games;
                 const int game_count = static_cast<int>(active_items.size());
                 switch (event.cbutton.button) {
@@ -372,7 +379,7 @@ int main(int argc, char* argv[]) {
                         ui.show_game_modal = false;
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
-                        if (ui.show_game_modal) ui.modal_option_idx = (ui.modal_option_idx + 1) % (2 + (active_items.empty() ? 1 : std::max(1, static_cast<int>(active_items[ui.selected_game_idx].dlcs.size()))));
+                        if (ui.show_game_modal) ui.modal_option_idx = (ui.modal_option_idx + 1) % ModalOptionCount(active_items, ui.selected_game_idx);
                         else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0) ui.selected_game_idx = (ui.selected_game_idx + 1) % game_count;
                         else if (ui.current_tab == 3) settings.cover_size = (settings.cover_size == COVER_LARGE) ? COVER_SMALL : static_cast<CoverSize>(static_cast<int>(settings.cover_size) + 1);
                         break;
@@ -388,6 +395,12 @@ int main(int argc, char* argv[]) {
                         if (ui.show_game_modal) ui.modal_option_idx = (ui.modal_option_idx + 1) % (2 + (active_items.empty() ? 1 : std::max(1, static_cast<int>(active_items[ui.selected_game_idx].dlcs.size()))));
                         else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0) ui.selected_game_idx = (ui.selected_game_idx + game_count - 1) % game_count;
                         else if (ui.current_tab == 3) settings.cover_size = (settings.cover_size == COVER_SMALL) ? COVER_LARGE : static_cast<CoverSize>(static_cast<int>(settings.cover_size) - 1);
+                        break;
+                    case SDL_CONTROLLER_BUTTON_X:
+                        if (ui.current_tab == 3 && !settings.themes.empty()) {
+                            settings.theme_index = (settings.theme_index + 1) % settings.themes.size();
+                            settings.Save();
+                        }
                         break;
                     case SDL_CONTROLLER_BUTTON_A:
                         if (ui.show_game_modal && game_count > 0 && ui.selected_game_idx < game_count) {
@@ -427,9 +440,6 @@ int main(int argc, char* argv[]) {
                         } else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0) {
                             ui.show_game_modal = true;
                             ui.modal_option_idx = 0;
-                        } else if (ui.current_tab == 3 && !settings.themes.empty()) {
-                            settings.theme_index = (settings.theme_index + 1) % settings.themes.size();
-                            settings.Save();
                         }
                         break;
                     case SDL_CONTROLLER_BUTTON_Y:
@@ -452,7 +462,7 @@ int main(int argc, char* argv[]) {
         const std::vector<GameItem>& active_items = (ui.current_tab == 1) ? apps : games;
         if (!active_items.empty() && ui.selected_game_idx >= static_cast<int>(active_items.size())) ui.selected_game_idx = 0;
         if (active_items.empty()) ui.selected_game_idx = 0;
-        RenderStoreUI(renderer, ui, active_theme, settings.cover_size, games, apps);
+        RenderStoreUI(renderer, ui, active_theme, settings.cover_size, games, apps, settings.current_lang, download_status);
 
         // تحديث الشاشة
         SDL_RenderPresent(renderer);
