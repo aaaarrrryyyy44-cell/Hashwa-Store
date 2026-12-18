@@ -144,21 +144,21 @@ void RenderTopBar(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& t
 
     // التبويبات الرئيسية (الألعاب، التنزيلات، الإعدادات)
     int start_x = 120;
-    int tab_w = 240;
+    int tab_w = 210;
     int tab_h = 54;
-    int gap = 24;
+    int gap = 18;
 
     SDL_Color cyan = {0, 242, 254, 255};
     SDL_Color purple = {139, 92, 246, 255};
 
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 4; i++) {
         int x = start_x + i * (tab_w + gap);
         int y = 31;
         bool is_active = (ui.current_tab == i);
 
         SDL_Color bg = is_active ? SDL_Color{0, 114, 255, 220} : SDL_Color{255, 255, 255, 16};
         DrawRect(renderer, x, y, tab_w, tab_h, bg, true);
-        const char* labels[3] = {"GAMES", "DOWNLOADS", "SETTINGS"};
+        const char* labels[4] = {"GAMES", "APPS", "DOWNLOADS", "SETTINGS"};
         DrawText(renderer, x + 22, y + 20, labels[i], 3, {255,255,255,255});
 
         if (is_active) {
@@ -286,22 +286,23 @@ void RenderFooterBar(SDL_Renderer* renderer) {
 }
 
 // دالة الرسم الرئيسية التي تُستدعى داخل حلقة main.cpp
-void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games) {
+void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games, const std::vector<GameItem>& apps) {
     EnableBlending(renderer);
-    const GameItem* selected_game = (!games.empty() && ui.selected_game_idx >= 0 && ui.selected_game_idx < static_cast<int>(games.size()))
-        ? &games[ui.selected_game_idx] : nullptr;
+    const std::vector<GameItem>& active_items = (ui.current_tab == 1) ? apps : games;
+    const GameItem* selected_game = (!active_items.empty() && ui.selected_game_idx >= 0 && ui.selected_game_idx < static_cast<int>(active_items.size()))
+        ? &active_items[ui.selected_game_idx] : nullptr;
     RenderOrbisBackground(renderer, selected_game);
     RenderTopBar(renderer, ui, theme);
 
-    if (ui.current_tab == 0) {
-        RenderGamesGrid(renderer, ui, theme, cover_size, games);
-    } else if (ui.current_tab == 1) {
+    if (ui.current_tab == 0 || ui.current_tab == 1) {
+        RenderGamesGrid(renderer, ui, theme, cover_size, active_items);
+    } else if (ui.current_tab == 2) {
         DrawRect(renderer, 120, 200, SCREEN_WIDTH - 240, 230, {15, 21, 38, 200}, true);
         DrawNeonGlow(renderer, 120, 200, SCREEN_WIDTH - 240, 230, {0, 242, 254, 255}, {0, 114, 255, 255});
         DrawText(renderer, 170, 255, "DOWNLOADED PKG FILES ARE SAVED TO", 4, {255,255,255,255});
         DrawText(renderer, 170, 330, "/DATA/HASHWASTORE/DOWNLOADS", 4, {120,210,245,255});
         DrawText(renderer, 170, 385, "INSTALL THE PKG WITH GOLDHEN PACKAGE INSTALLER", 2, {190,195,215,255});
-    } else if (ui.current_tab == 2) {
+    } else if (ui.current_tab == 3) {
         DrawRect(renderer, 120, 200, SCREEN_WIDTH - 240, 390, {15, 21, 38, 200}, true);
         DrawNeonGlow(renderer, 120, 200, SCREEN_WIDTH - 240, 390, {0, 242, 254, 255}, {139, 92, 246, 255});
         DrawText(renderer, 170, 250, "SETTINGS", 4, {255,255,255,255});
@@ -311,8 +312,8 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
     }
 
     if (ui.show_game_modal) {
-        if (!games.empty() && ui.selected_game_idx >= 0 && ui.selected_game_idx < static_cast<int>(games.size()))
-            RenderCinematicModal(renderer, theme, games[ui.selected_game_idx], ui.modal_option_idx);
+        if (!active_items.empty() && ui.selected_game_idx >= 0 && ui.selected_game_idx < static_cast<int>(active_items.size()))
+            RenderCinematicModal(renderer, theme, active_items[ui.selected_game_idx], ui.modal_option_idx);
     }
 
     RenderFooterBar(renderer);
