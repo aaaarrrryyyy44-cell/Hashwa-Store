@@ -40,6 +40,7 @@ struct DownloadProgress {
     std::string status;
     uint64_t received_bytes = 0;
     uint64_t total_bytes = 0;
+    double speed_bytes_per_second = 0.0;
     bool active = false;
 };
 
