@@ -55,8 +55,7 @@ public:
         if (file.is_open()) {
             int lang_val = 0, t_idx = 0, c_size = 1;
             file >> lang_val >> t_idx >> c_size;
-            // Ignore legacy saved Arabic preference: English is the product default.
-            current_lang = LANG_EN;
+            if (lang_val == LANG_AR || lang_val == LANG_EN) current_lang = static_cast<Language>(lang_val);
             if (t_idx >= 0 && t_idx < (int)themes.size()) theme_index = t_idx;
             if (c_size >= 0 && c_size <= 2) cover_size = (CoverSize)c_size;
             file.close();
