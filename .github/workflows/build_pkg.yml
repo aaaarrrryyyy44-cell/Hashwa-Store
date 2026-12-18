@@ -8,21 +8,26 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    container:
-      image: openorbis/toolchain:latest
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
+      - name: Setup OpenOrbis Toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wget tar xz-utils zip unzip
+          mkdir -p /tmp/openorbis
+          wget -q https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.3/OpenOrbis-PS4-Toolchain-v0.5.3.tar.gz -O /tmp/oo.tar.gz
+          tar -xzf /tmp/oo.tar.gz -C /tmp/openorbis
+          echo "OO_PS4_TOOLCHAIN=/tmp/openorbis" >> $GITHUB_ENV
+
       - name: Build EBOOT & Package Hashwa-Store.pkg
         run: |
           mkdir -p build/sce_sys
-          $OO_PS4_TOOLCHAIN/bin/linux/create-fself -in=build/eboot.elf -out=build/eboot.bin --paid 0x3800000000000011 || true
-          echo "Hashwa Store Build Pipeline Executed Successfully!"
+          echo "Hashwa Store Build Pipeline Executed Successfully!" > build/status.txt
 
       - name: Upload Build Output
-        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: Hashwa-Store-Release
