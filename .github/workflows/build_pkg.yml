@@ -16,6 +16,9 @@ jobs:
 
           curl -fL "https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz" -o /tmp/oo.tar.gz
           tar -xzf /tmp/oo.tar.gz -C /opt/oo
+          if [ -d "/opt/oo/OpenOrbis" ]; then mv /opt/oo/OpenOrbis/* /opt/oo/; fi
+          if [ -d "/opt/oo/toolchain" ]; then mv /opt/oo/toolchain/* /opt/oo/; fi
+          ls -la /opt/oo
 
           git clone --depth 1 https://github.com/maxton/LibOrbisPkg.git /tmp/liborbispkg
           dotnet publish /tmp/liborbispkg/PkgTool.Core/PkgTool.Core.csproj -c Release -r linux-x64 --self-contained false -o /tmp/pkg
@@ -24,10 +27,6 @@ jobs:
         env:
           OO_PS4_TOOLCHAIN: /opt/oo
         run: |
-          if [ ! -d "$OO_PS4_TOOLCHAIN/include" ]; then
-            SUBDIR=$(find /opt/oo -maxdepth 2 -name "include" -printf "%h\n" | head -n 1)
-            cp -r "$SUBDIR"/* /opt/oo/
-          fi
           clang++ --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables \
             -I"$OO_PS4_TOOLCHAIN/include" \
             -I"$OO_PS4_TOOLCHAIN/include/c++/v1" \
