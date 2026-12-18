@@ -8,18 +8,17 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
-      - name: Setup OpenOrbis & PkgTool
+      - name: Setup OpenOrbis & Build PkgTool
         run: |
           sudo apt-get update -y
-          sudo apt-get install -y clang lld unzip curl python3 dotnet-runtime-6.0
+          sudo apt-get install -y clang lld unzip curl python3 git dotnet-sdk-8.0
           mkdir -p /opt/oo /tmp/pkg build/sce_sys
 
           curl -fL "https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz" -o /tmp/oo.tar.gz
           tar -xzf /tmp/oo.tar.gz -C /opt/oo
 
-          curl -fL "https://github.com/maxton/LibOrbisPkg/releases/download/v0.2/PkgTool.Core-linux-x64.zip" -o /tmp/pkg.zip
-          unzip -q /tmp/pkg.zip -d /tmp/pkg
-          chmod +x /tmp/pkg/PkgTool.Core
+          git clone --depth 1 https://github.com/maxton/LibOrbisPkg.git /tmp/liborbispkg
+          dotnet publish /tmp/liborbispkg/PkgTool.Core/PkgTool.Core.csproj -c Release -r linux-x64 --self-contained false -o /tmp/pkg
 
       - name: Compile EBOOT
         env:
@@ -43,15 +42,15 @@ jobs:
       - name: Make PKG
         run: |
           python3 -c 'import zlib,struct;r=b"".join(b"\x00"+b"\x00\x70\xd1"*512 for _ in range(512));c=lambda t,d:struct.pack("!I",len(d))+t+d+struct.pack("!I",zlib.crc32(t+d)&0xffffffff);open("build/sce_sys/icon0.png","wb").write(b"\x89PNG\r\n\x1a\n"+c(b"IHDR",struct.pack("!IIBBBBB",512,512,8,2,0,0,0))+c(b"IDAT",zlib.compress(r))+c(b"IEND",b""))'
-          /tmp/pkg/PkgTool.Core sfo_new build/sce_sys/param.sfo
-          /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo TITLE_ID --type Utf8 --maxsize 12 --value HSHW00001
-          /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo TITLE --type Utf8 --maxsize 128 --value "Hashwa Store"
-          /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo CONTENT_ID --type Utf8 --maxsize 48 --value "IV0000-HSHW00001_00-HASHWASTORE00001"
-          /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo CATEGORY --type Utf8 --maxsize 4 --value "gd"
-          /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo APP_VER --type Utf8 --maxsize 8 --value "01.00"
-          /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo VERSION --type Utf8 --maxsize 8 --value "01.00"
-          /tmp/pkg/PkgTool.Core pkg_makegp4 --content-id IV0000-HSHW00001_00-HASHWASTORE00001 build/ build/app.gp4
-          /tmp/pkg/PkgTool.Core pkg_build build/app.gp4 .
+          dotnet /tmp/pkg/PkgTool.Core.dll sfo_new build/sce_sys/param.sfo
+          dotnet /tmp/pkg/PkgTool.Core.dll sfo_setentry build/sce_sys/param.sfo TITLE_ID --type Utf8 --maxsize 12 --value HSHW00001
+          dotnet /tmp/pkg/PkgTool.Core.dll sfo_setentry build/sce_sys/param.sfo TITLE --type Utf8 --maxsize 128 --value "Hashwa Store"
+          dotnet /tmp/pkg/PkgTool.Core.dll sfo_setentry build/sce_sys/param.sfo CONTENT_ID --type Utf8 --maxsize 48 --value "IV0000-HSHW00001_00-HASHWASTORE00001"
+          dotnet /tmp/pkg/PkgTool.Core.dll sfo_setentry build/sce_sys/param.sfo CATEGORY --type Utf8 --maxsize 4 --value "gd"
+          dotnet /tmp/pkg/PkgTool.Core.dll sfo_setentry build/sce_sys/param.sfo APP_VER --type Utf8 --maxsize 8 --value "01.00"
+          dotnet /tmp/pkg/PkgTool.Core.dll sfo_setentry build/sce_sys/param.sfo VERSION --type Utf8 --maxsize 8 --value "01.00"
+          dotnet /tmp/pkg/PkgTool.Core.dll pkg_makegp4 --content-id IV0000-HSHW00001_00-HASHWASTORE00001 build/ build/app.gp4
+          dotnet /tmp/pkg/PkgTool.Core.dll pkg_build build/app.gp4 .
           mv IV0000-HSHW00001_00-HASHWASTORE00001.pkg Hashwa-Store.pkg
 
       - uses: actions/upload-artifact@v4
