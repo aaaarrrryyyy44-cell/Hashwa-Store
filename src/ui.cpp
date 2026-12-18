@@ -448,6 +448,9 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
     } else if (ui.current_tab == 3) {
         DrawRect(renderer, 120, 200, SCREEN_WIDTH - 240, 500, {15, 21, 38, 200}, true);
         DrawNeonGlow(renderer, 120, 200, SCREEN_WIDTH - 240, 500, {0, 242, 254, 255}, {139, 92, 246, 255});
+        const int setting_y[3] = {325, 405, 485};
+        const int safe_setting_index = std::max(0, std::min(2, ui.settings_index));
+        DrawRect(renderer, 150, setting_y[safe_setting_index], 1500, 68, {0,242,254,65}, false);
         if (lang == LANG_AR) {
             DrawArabicAsset(renderer, "ui_settings_title", 170, 240, 1120, 76);
             DrawArabicAsset(renderer, "ui_settings_cover", 170, 325, 1120, 72);
@@ -457,9 +460,9 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
             DrawText(renderer, 170, 650, "ABDALMJEED AJEAN 506", 3, {0,242,254,255});
         } else {
             DrawText(renderer, 170, 250, "SETTINGS", 4, {255,255,255,255});
-            DrawText(renderer, 170, 330, "DPAD LEFT / RIGHT : COVER SIZE", 3, {220,225,240,255});
-            DrawText(renderer, 170, 405, "Y BUTTON : SWITCH LANGUAGE", 3, {220,225,240,255});
-            DrawText(renderer, 170, 480, "X BUTTON : CHANGE THEME COLOR", 3, {220,225,240,255});
+            DrawText(renderer, 170, 330, "COVER SIZE : DPAD LEFT / RIGHT", 3, {220,225,240,255});
+            DrawText(renderer, 170, 405, "LANGUAGE : DPAD LEFT / RIGHT", 3, {220,225,240,255});
+            DrawText(renderer, 170, 480, "THEME COLOR : DPAD LEFT / RIGHT", 3, {220,225,240,255});
             DrawText(renderer, 170, 650, "ABDALMJEED AJEAN 506", 3, {0,242,254,255});
         }
     }
