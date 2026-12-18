@@ -10,13 +10,14 @@
 #include <cstring>
 #include <cstdio>
 #include <sys/stat.h>
+#include "json.hpp"
 #include "config.h"
 #include "lang.h"
 #include "ui.h"
 #include "settings.h"
 
 // تعريف الدالة الموجودة في ui.cpp
-void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size);
+void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games);
 
 // اتصال شبكة موحد للمكتبة: تحميل وحدات النظام ثم تهيئة Net و HTTP مرة واحدة.
 static int g_net_pool = -1;
@@ -128,6 +129,7 @@ int main(int argc, char* argv[]) {
         startup_log << "Network initialization: " << (network_ready ? "OK" : "FAILED") << std::endl;
         startup_log.flush();
     }
+    std::vector<GameItem> games;
     if (network_ready) {
         const bool catalog_reachable = HttpDownloadFile(
             URL_GAMES_JSON, "/data/HashwaStore/games.json"
@@ -135,6 +137,39 @@ int main(int argc, char* argv[]) {
         if (startup_log.is_open()) {
             startup_log << "Catalog HTTP fetch: " << (catalog_reachable ? "OK" : "FAILED") << std::endl;
             startup_log.flush();
+        }
+        if (catalog_reachable) {
+            try {
+                std::ifstream catalog_file("/data/HashwaStore/games.json");
+                nlohmann::json catalog;
+                catalog_file >> catalog;
+                if (catalog.contains("games") && catalog["games"].is_array()) {
+                    for (const auto& item : catalog["games"]) {
+                        GameItem game;
+                        game.id = item.value("id", std::string());
+                        game.title_ar = item.value("title_ar", std::string());
+                        game.title_en = item.value("title_en", std::string());
+                        game.category = item.value("category", std::string());
+                        game.version = item.value("version", std::string());
+                        game.size = item.value("size", std::string());
+                        game.cover_url = item.value("cover_url", std::string());
+                        game.bg_url = item.value("bg_url", std::string());
+                        game.base_pkg = item.value("base_pkg_url", std::string());
+                        game.update_pkg = item.value("update_pkg_url", std::string());
+                        games.push_back(game);
+                    }
+                }
+                if (startup_log.is_open()) {
+                    startup_log << "Catalog parsed: " << games.size() << " entries" << std::endl;
+                    startup_log.flush();
+                }
+            } catch (const std::exception& e) {
+                if (startup_log.is_open()) {
+                    startup_log << "Catalog JSON parse failed: " << e.what() << std::endl;
+                    startup_log.flush();
+                }
+                games.clear();
+            }
         }
     }
 
@@ -248,7 +283,7 @@ int main(int argc, char* argv[]) {
         SDL_RenderClear(renderer);
 
         // رسم الواجهة الرسومية كاملة (الشريط العلوي + بطاقات الألعاب + القوائم)
-        RenderStoreUI(renderer, ui, active_theme, settings.cover_size);
+        RenderStoreUI(renderer, ui, active_theme, settings.cover_size, games);
 
         // تحديث الشاشة
         SDL_RenderPresent(renderer);
