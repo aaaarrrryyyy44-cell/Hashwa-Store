@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <chrono>
 #include <orbis/libkernel.h>
 #include <orbis/Net.h>
 #include <orbis/Http.h>
@@ -106,12 +107,14 @@ static pthread_mutex_t g_download_mutex = PTHREAD_MUTEX_INITIALIZER;
 static bool g_download_active = false;
 static uint64_t g_download_received = 0;
 static uint64_t g_download_total = 0;
+static double g_download_speed = 0.0;
 static std::string g_download_status = "Ready";
 
-static void SetDownloadProgress(uint64_t received, uint64_t total) {
+static void SetDownloadProgress(uint64_t received, uint64_t total, double speed = 0.0) {
     pthread_mutex_lock(&g_download_mutex);
     g_download_received = received;
     g_download_total = total;
+    g_download_speed = speed;
     pthread_mutex_unlock(&g_download_mutex);
 }
 
@@ -186,7 +189,9 @@ static bool HttpDownloadFile(const std::string& url, const std::string& output_p
         const bool length_known =
             sceHttpGetResponseContentLength(reqId, &has_content_length, &content_length) >= 0 &&
             has_content_length != 0 && content_length > 0;
-        if (report_progress) SetDownloadProgress(0, length_known ? static_cast<uint64_t>(content_length) : 0);
+        auto speed_window_start = std::chrono::steady_clock::now();
+        uint64_t speed_window_bytes = 0;
+        if (report_progress) SetDownloadProgress(0, length_known ? static_cast<uint64_t>(content_length) : 0, 0.0);
         std::ofstream file(temp_path.c_str(), std::ios::binary | std::ios::trunc);
         if (file.is_open()) {
             unsigned char buffer[32768];
@@ -197,7 +202,19 @@ static bool HttpDownloadFile(const std::string& url, const std::string& output_p
                 file.write(reinterpret_cast<const char*>(buffer), readBytes);
                 if (!file.good()) { readError = true; break; }
                 totalBytes += static_cast<uint64_t>(readBytes);
-                if (report_progress) SetDownloadProgress(totalBytes, length_known ? static_cast<uint64_t>(content_length) : 0);
+                if (report_progress) {
+                    speed_window_bytes += static_cast<uint64_t>(readBytes);
+                    const auto now = std::chrono::steady_clock::now();
+                    const double elapsed = std::chrono::duration<double>(now - speed_window_start).count();
+                    if (elapsed >= 0.5) {
+                        SetDownloadProgress(totalBytes, length_known ? static_cast<uint64_t>(content_length) : 0,
+                                            speed_window_bytes / elapsed);
+                        speed_window_start = now;
+                        speed_window_bytes = 0;
+                    } else {
+                        SetDownloadProgress(totalBytes, length_known ? static_cast<uint64_t>(content_length) : 0, g_download_speed);
+                    }
+                }
             }
             file.flush();
             const bool flush_ok = file.good();
@@ -316,6 +333,7 @@ static DownloadProgress GetDownloadProgress() {
     info.status = g_download_status;
     info.received_bytes = g_download_received;
     info.total_bytes = g_download_total;
+    info.speed_bytes_per_second = g_download_speed;
     info.active = g_download_active;
     pthread_mutex_unlock(&g_download_mutex);
     return info;
@@ -350,6 +368,7 @@ static bool StartDownloadAndInstall(const std::string& url, const std::string& p
     g_download_status = "Downloading: " + title;
     g_download_received = 0;
     g_download_total = 0;
+    g_download_speed = 0.0;
     pthread_mutex_unlock(&g_download_mutex);
 
     DownloadTaskData* task = new DownloadTaskData{url, path, title};
