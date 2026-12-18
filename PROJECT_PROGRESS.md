@@ -35,7 +35,8 @@ Last updated: 2026-12-18
 - Identified the exact failure: PkgTool.Core requires Microsoft.NETCore.App 3.0.0, but the runner has only .NET 8 and newer runtimes.
 - Updated .github/workflows/build_pkg.yml to publish LibOrbisPkg as a self-contained linux-x64 app and invoke its bundled executable instead of requiring the obsolete .NET Core 3.0 runtime.
 - Fix commit: ee2029d08163a6a7cc1044b2402e24e569925f35.
-- The PKG workflow has not yet been confirmed to run successfully after this change; no PKG artifact has been verified.
+- Follow-up fix committed: `6fbe1748141c6d4a7ddea10655e4cc770696955b`. Replaced the invalid `pkg_makegp4` call (which extracts an existing PKG) with OpenOrbis `create-gp4`, then build the generated GP4 with `pkg_build`.
+- This packaging fix has not yet been validated by a completed Actions run; no PKG artifact has been verified.
 
 ## Next step — Batch 2 continuation
 - Confirm a new Build PS4 PKG Actions run starts for the fix commit.
