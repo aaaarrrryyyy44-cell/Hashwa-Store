@@ -95,8 +95,8 @@ labels = {
     "downloads_title":"ملفات الحزم التي تم تنزيلها",
     "downloads_path":"مسار الحفظ: /data/HashwaStore/downloads",
     "downloads_note":"يبدأ التثبيت عبر مثبت النظام وتظهر حالته في إشعارات البلايستيشن",
-    "action_app":"تنزيل التطبيق", "action_base":"تنزيل اللعبة الأساسية",
-    "action_update":"تنزيل تحديث اللعبة", "action_dlc":"الإضافات والمحتويات",
+    "action_app":"تنزيل وتثبيت التطبيق", "action_base":"تنزيل وتثبيت اللعبة الأساسية",
+    "action_update":"تنزيل وتثبيت تحديث اللعبة", "action_dlc":"تنزيل وتثبيت الإضافات",
     "available":"الرابط متوفر", "not_listed":"لا يوجد رابط",
     "footer_select":"× تحديد", "footer_back":"○ رجوع", "footer_tabs":"L1 / R1 الأقسام", "status_ready":"جاهز", "status_downloading":"جارٍ التنزيل", "status_downloaded":"اكتمل التنزيل", "status_failed":"تعذر إكمال العملية", "status_installing":"بدأ التثبيت عبر النظام", "status_unavailable":"لا يوجد رابط تنزيل",
 }
