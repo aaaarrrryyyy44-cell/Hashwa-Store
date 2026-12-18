@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Build compact, pre-shaped Arabic text bitmaps for the native SDL2 PS4 UI."""
-import glob, json, os, sys
+import glob, json, os, sys, hashlib
 import arabic_reshaper
 from bidi.algorithm import get_display
 from PIL import Image, ImageDraw, ImageFont
@@ -52,6 +52,40 @@ def save_text(name, text, width, height, size, max_lines=1):
         y += line_height
     image.save(os.path.join(output_dir, name + ".bmp"), format="BMP")
 
+
+def make_fallback_poster(item, item_id):
+    category = str(item.get("category", "PlayStation")).strip()
+    digest = hashlib.sha256((item_id + category).encode("utf-8")).digest()
+    c1 = (8 + digest[0] // 5, 12 + digest[1] // 5, 28 + digest[2] // 5)
+    c2 = (20 + digest[3] // 3, 25 + digest[4] // 3, 55 + digest[5] // 3)
+    image = Image.new("RGB", (256, 360))
+    draw = ImageDraw.Draw(image)
+    for y in range(360):
+        t = y / 359.0
+        color = tuple(int(c1[i] * (1 - t) + c2[i] * t) for i in range(3))
+        draw.line((0, y, 255, y), fill=color)
+    overlay = Image.new("RGBA", image.size, (0, 0, 0, 0))
+    od = ImageDraw.Draw(overlay)
+    accent = (60 + digest[6] // 2, 70 + digest[7] // 2, 160 + digest[8] // 3, 110)
+    od.ellipse((95, 35, 310, 250), outline=accent, width=7)
+    od.ellipse((-100, 120, 150, 370), outline=(accent[0], accent[1], accent[2], 75), width=10)
+    od.polygon([(0, 0), (256, 0), (256, 100), (0, 245)], fill=(accent[0], accent[1], accent[2], 28))
+    od.line((0, 275, 256, 145), fill=(accent[0], accent[1], accent[2], 180), width=3)
+    image = Image.alpha_composite(image.convert("RGBA"), overlay).convert("RGB")
+    draw = ImageDraw.Draw(image)
+    title_font = ImageFont.truetype(font_path, 20)
+    small_font = ImageFont.truetype(font_path, 12)
+    title_ar = item.get("title_ar") or item.get("title_en") or item_id
+    title_lines = wrapped(title_ar, title_font, 226, 4)
+    y = 220 if len(title_lines) <= 2 else 190
+    draw.rounded_rectangle((12, y - 12, 244, 344), radius=10, fill=(3, 7, 18))
+    for line in title_lines:
+        draw.text((232, y), shaped(line), font=title_font, fill=(245, 248, 255), anchor="ra")
+        y += 27
+    draw.text((20, 18), "HASHWA  •  PLAYSTATION", font=small_font, fill=(150, 210, 245))
+    draw.text((20, 334), category[:26], font=small_font, fill=(135, 175, 215))
+    image.save(os.path.join(output_dir, item_id + ".bmp"), format="BMP")
+
 labels = {
     "tab_games":"الألعاب", "tab_apps":"التطبيقات", "tab_downloads":"التنزيلات",
     "tab_settings":"الإعدادات", "settings_title":"إعدادات المكتبة",
@@ -76,6 +110,8 @@ for item in items:
         continue
     title = item.get("title_ar") or item.get("title_en") or item_id
     description = item.get("description") or ""
+    if os.path.exists("/tmp/" + item_id + ".cover_fallback"):
+        make_fallback_poster(item, item_id)
     info = "   •   ".join([
         "الإصدار " + str(item.get("version", "—")),
         "الحجم " + str(item.get("size", "—")),
