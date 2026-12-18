@@ -3,7 +3,7 @@
 import glob, json, os, sys, hashlib
 import arabic_reshaper
 from bidi.algorithm import get_display
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance
 
 if len(sys.argv) != 3:
     raise SystemExit("usage: generate_arabic_assets.py games.json output_dir")
@@ -117,6 +117,16 @@ for item in items:
     description = item.get("description") or ""
     if os.path.exists("/tmp/" + item_id + ".cover_fallback"):
         make_fallback_poster(item, item_id)
+    cover_path = os.path.join(output_dir, item_id + ".bmp")
+    with Image.open(cover_path) as cover:
+        source = cover.convert("RGB")
+        scale = max(320.0 / source.width, 180.0 / source.height)
+        resized = source.resize((int(source.width * scale), int(source.height * scale)), Image.Resampling.LANCZOS)
+        left = (resized.width - 320) // 2
+        top = (resized.height - 180) // 2
+        backdrop = resized.crop((left, top, left + 320, top + 180))
+        backdrop = ImageEnhance.Brightness(backdrop).enhance(0.42).filter(ImageFilter.GaussianBlur(12))
+        backdrop.save(os.path.join(output_dir, "BG_" + item_id + ".bmp"), format="BMP")
     info = "   •   ".join([
         "الإصدار " + str(item.get("version", "—")),
         "الحجم " + str(item.get("size", "—")),
