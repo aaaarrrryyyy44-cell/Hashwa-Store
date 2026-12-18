@@ -53,3 +53,12 @@ Last updated: 2026-12-18
 
 ## Resume instruction
 Resume from “Next batch — Batch 2”. Preserve the requirements above and update this file after each completed batch.
+
+
+## Batch 2 continuation — EBOOT packaging correction
+- User tested artifact from Actions run #45 (commit ab6b1ea16c4841d830189f4a1aaa1d958a6cf4ca; artifact Hashwa-Store-PKG, approximately 6.62 MB). Installation completed, but the PS4 displayed a corrupted/broken application icon and launching returned CE-34544-0.
+- Audited the workflow against official OpenOrbis create-fself documentation and the OpenOrbis homebrew build sample.
+- Found a concrete command-line error: the workflow linked the executable as build/eboot.oelf, then passed that as create-fself input while also assigning the same build/eboot.bin path to both --out and --eboot. The documented flow is to link a normal ELF, pass it as -in, write the intermediate OELF separately with --out, and write the final fake SELF to --eboot.
+- Corrected the workflow: linker output is now build/eboot.elf; create-fself receives -in=build/eboot.elf --out=build/eboot.oelf --eboot=build/eboot.bin --paid 0x3800000000000011.
+- Added standard SFO entries APP_TYPE=1, ATTRIBUTE=0, DOWNLOAD_DATA_SIZE=0, SYSTEM_VER=0.
+- Fix commit: a9abf132bc2e7ee3d27022626129fbfd87dc7781. Actions run #46 (ID 50300054949) is in progress; do not install the prior artifact again.
