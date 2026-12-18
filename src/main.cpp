@@ -127,6 +127,10 @@ static bool InitializeNetwork() {
         g_net_pool = -1;
         return false;
     }
+    // Brewology package links may redirect to their file host; follow redirects before checking HTTP 200.
+    using HttpSetAutoRedirectFn = int32_t (*)(int32_t, int32_t);
+    const auto set_auto_redirect = reinterpret_cast<HttpSetAutoRedirectFn>(&sceHttpSetAutoRedirect);
+    set_auto_redirect(g_http_template, 1);
     sceHttpSetConnectTimeOut(g_http_template, 20000000);
     sceHttpSetSendTimeOut(g_http_template, 30000000);
     return true;
