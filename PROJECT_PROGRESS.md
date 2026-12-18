@@ -69,3 +69,15 @@ Resume from “Next batch — Batch 2”. Preserve the requirements above and up
 - Confirmed the successful prior run's PKG log reported only 2 files in the inner PFS, matching the incomplete GP4 file list. This did not prove the modules are the sole launch issue, but it confirmed they were absent.
 - Updated `.github/workflows/build_pkg.yml` to download those two PRX files from the official OpenOrbis repository at pinned revision `0a1aaf9dd4a92695538bdeb09fb056d06dd11725`, verify they are non-empty, and include both in the GP4 package.
 - Change commit: `820319148a920d4455b1c93e0ca5eccad2ca85a2`. Awaiting Actions validation. Do not install this build unless its workflow succeeds and artifact contents are checked.
+
+
+## Batch 3 — expand the homebrew catalogue (2026-12-18)
+- Expanded `server/games.json` from 3 to 10 free PS4 homebrew apps; JSON was re-read and parsed successfully.
+- Added Playtube, Playfin, Switchfin, FPKGi+, BTAudio4, PS4 Web Audio, and Remote PKG Installer NextGen. Each record includes version, package size, direct PKG URL, and an upstream icon URL.
+- Catalogue commit: `9494058f297cb370536ee33269b28ef109083edb`.
+- Compatibility notes: Playfin developer reports testing on 13.52; BTAudio4 reports testing on 13.52 and 13.50-series adjacent firmware. FPKGi+ requires GoldHEN 2.3+ for USB support. GameBato was deliberately not added because its current PS4 firmware compatibility was not verified for this 13.50 console.
+- Opened an SDL GameController device at startup, enabled controller events, handled hot-plug/removal, and wired Cross to open the selected app details modal. Commit: `36ac5717ad4b31baa9d072a6773c0f86429195a3`. This controller change is not yet build-validated.
+- Previous builds #53, #54, and #55 failed during setup because the workflow's Apollo cover URL returned HTTP 404. Replaced it with the verified Brewology Apollo icon URL. Fix commit: `04ba80d774037987918f798ad2803973185ce486`.
+- Current validation run: Build #56, ID `50322145945`, is in progress. Do not install artifacts from runs #53–#55.
+- Important remaining work: the C++ UI still draws four placeholder cards and only loads the Apollo BMP; it does not yet parse `games.json`, display all ten covers/names, or connect modal actions to downloads. `InstallPkgOnPS4` remains a placeholder. BTAudio4's icon source is SVG while the current image path only loads BMP, so convert/replace it before packaging.
+- Controller support is now opened in code but must be confirmed by a successful build and actual PS4 controller test. Do not claim tested until then.
