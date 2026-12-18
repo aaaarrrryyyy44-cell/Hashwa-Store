@@ -4,6 +4,7 @@
 #include <SDL2/SDL.h>
 #include <vector>
 #include <string>
+#include <cstdint>
 #include "config.h"
 #include "lang.h"
 
@@ -33,6 +34,13 @@ struct GameItem {
     std::string base_pkg;
     std::string update_pkg;
     std::vector<DlcItem> dlcs;
+};
+
+struct DownloadProgress {
+    std::string status;
+    uint64_t received_bytes = 0;
+    uint64_t total_bytes = 0;
+    bool active = false;
 };
 
 // ألوان الواجهة المتاحة للتخصيص
