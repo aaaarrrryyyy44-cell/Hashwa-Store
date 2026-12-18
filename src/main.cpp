@@ -227,10 +227,7 @@ bool InstallPkgOnPS4(const std::string& pkg_path, const std::string& display_nam
         error = message;
         return false;
     }
-    if (startup_log.is_open()) {
-        startup_log << "BGFT install started: " << title_id << " task " << task_id << std::endl;
-        startup_log.flush();
-    }
+    std::cout << "BGFT install started: " << title_id << " task " << task_id << std::endl;
     return true;
 }
 
