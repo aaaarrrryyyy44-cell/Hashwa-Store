@@ -62,7 +62,12 @@ jobs:
           /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo CATEGORY --type Utf8 --maxsize 4 --value "gd"
           /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo APP_VER --type Utf8 --maxsize 8 --value "01.00"
           /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo VERSION --type Utf8 --maxsize 8 --value "01.00"
-          /tmp/pkg/PkgTool.Core pkg_makegp4 --content-id IV0000-HSHW00001_00-HASHWASTORE00001 build/ build/app.gp4
+          CREATE_GP4=$(find "$OO_ROOT" -type f -name "create-gp4" | head -n 1)
+          test -n "$CREATE_GP4" || { echo "OpenOrbis create-gp4 tool not found"; exit 1; }
+          (
+            cd build
+            "$CREATE_GP4" -out app.gp4 --content-id=IV0000-HSHW00001_00-HASHWASTORE00001 --files "eboot.bin sce_sys/param.sfo sce_sys/icon0.png"
+          )
           /tmp/pkg/PkgTool.Core pkg_build build/app.gp4 .
           mv IV0000-HSHW00001_00-HASHWASTORE00001.pkg Hashwa-Store.pkg
 
