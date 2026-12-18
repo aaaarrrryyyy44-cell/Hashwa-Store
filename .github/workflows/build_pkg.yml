@@ -23,10 +23,36 @@ jobs:
           test -s build/sce_module/libc.prx
           test -s build/sce_module/libSceFios2.prx
 
-          # Package a real game cover as BMP so SDL2 can display it without SDL_image.
-          curl -fL "https://raw.githubusercontent.com/bucanero/apollo-ps4/main/sce_sys/icon0.png" -o /tmp/apollo-cover.png
-          convert /tmp/apollo-cover.png -resize 512x512^ -gravity center -extent 512x512 BMP3:build/assets/apollo.bmp
-          test -s build/assets/apollo.bmp
+          # Fetch the single-header JSON parser and prepare all ten catalog covers as SDL-loadable BMP files.
+          curl -fL "https://raw.githubusercontent.com/nlohmann/json/v3.11.3/single_include/nlohmann/json.hpp" -o build/json.hpp
+          python3 - <<'PY'
+          import json, os, subprocess
+          with open("server/games.json", encoding="utf-8") as f:
+              games = json.load(f)["games"]
+          os.makedirs("build/assets", exist_ok=True)
+          for game in games:
+              game_id = game["id"]
+              source = "/tmp/" + game_id + ".img"
+              output = "build/assets/" + game_id + ".bmp"
+              url = game.get("cover_url", "")
+              ok = bool(url) and subprocess.run(
+                  ["curl", "-fLsS", "--max-time", "25", url, "-o", source],
+                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+              ).returncode == 0
+              if ok:
+                  result = subprocess.run(
+                      ["convert", source, "-auto-orient", "-thumbnail", "512x512",
+                       "-background", "#080c16", "-gravity", "center", "-extent", "512x512",
+                       "BMP3:" + output],
+                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                  )
+                  ok = result.returncode == 0 and os.path.getsize(output) > 1000 if os.path.exists(output) else False
+              if not ok:
+                  subprocess.run(["convert", "-size", "512x512", "xc:#101a30", "BMP3:" + output], check=True)
+              print(("cover ready: " if ok else "cover fallback: ") + game_id)
+          PY
+          test -s build/json.hpp
+          test "$(find build/assets -name '*.bmp' | wc -l)" -eq 10
 
           curl -fL "https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz" -o /tmp/oo.tar.gz
           tar -xzf /tmp/oo.tar.gz -C /opt/oo
@@ -52,13 +78,13 @@ jobs:
           clang++ --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c \
             -I"$OO_ROOT/include" \
             -I"$OO_ROOT/include/c++/v1" \
-            -I"$OO_ROOT/include/SDL2" \
+            -I"$OO_ROOT/include/SDL2" -Ibuild \
             src/main.cpp -o build/main.o
 
           clang++ --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c \
             -I"$OO_ROOT/include" \
             -I"$OO_ROOT/include/c++/v1" \
-            -I"$OO_ROOT/include/SDL2" \
+            -I"$OO_ROOT/include/SDL2" -Ibuild \
             src/ui.cpp -o build/ui.o
 
           ld.lld -m elf_x86_64 -pie --script "$OO_ROOT/link.x" --eh-frame-hdr \
@@ -90,7 +116,7 @@ jobs:
           test -n "$CREATE_GP4" || { echo "OpenOrbis create-gp4 tool not found"; exit 1; }
           (
             cd build
-            "$CREATE_GP4" -out app.gp4 --content-id=IV0000-HSHW00001_00-HASHWASTORE00001 --files "eboot.bin sce_sys/param.sfo sce_sys/icon0.png sce_module/libc.prx sce_module/libSceFios2.prx assets/apollo.bmp"
+            "$CREATE_GP4" -out app.gp4 --content-id=IV0000-HSHW00001_00-HASHWASTORE00001 --files "eboot.bin sce_sys/param.sfo sce_sys/icon0.png sce_module/libc.prx sce_module/libSceFios2.prx assets/APOL00004.bmp assets/SFTP00001.bmp assets/OFTP00000.bmp assets/PLTB00000.bmp assets/PLFN00000.bmp assets/SFIN00000.bmp assets/FPKP00001.bmp assets/BTAD00001.bmp assets/PS4WEBAUDIO.bmp assets/RPIN00001.bmp"
           )
           /tmp/pkg/PkgTool.Core pkg_build build/app.gp4 .
           mv IV0000-HSHW00001_00-HASHWASTORE00001.pkg Hashwa-Store.pkg
