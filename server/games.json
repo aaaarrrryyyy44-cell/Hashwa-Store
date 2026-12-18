@@ -4,31 +4,14 @@
   "last_updated": "2026-12-18",
   "games": [
     {
-      "id": "CUSA00001",
-      "title_ar": "مثال: لعبة مغامرات",
-      "title_en": "Example: Adventure Game",
-      "category": "أكشن ومغامرات",
-      "size": "15.4 GB",
-      "version": "1.02",
-      "cover_url": "https://raw.githubusercontent.com/aaaarrrryyyy44-cell/Hashwa-Store/main/server/covers/sample1.png",
-      "base_pkg_url": "https://example.com/path/to/base.pkg",
-      "update_pkg_url": "https://example.com/path/to/update_1.02.pkg",
-      "dlc_list": [
-        {
-          "name": "حزمة إضافات 1",
-          "url": "https://example.com/path/to/dlc1.pkg"
-        }
-      ]
-    },
-    {
-      "id": "CUSA00002",
-      "title_ar": "مثال: لعبة سيارات",
-      "title_en": "Example: Racing Game",
-      "category": "سباق",
-      "size": "8.2 GB",
-      "version": "1.00",
-      "cover_url": "https://raw.githubusercontent.com/aaaarrrryyyy44-cell/Hashwa-Store/main/server/covers/sample2.png",
-      "base_pkg_url": "https://example.com/path/to/racing_base.pkg",
+      "id": "APOL00004",
+      "title_ar": "أداة إدارة التخزينات (Apollo Save Tool)",
+      "title_en": "Apollo Save Tool (Homebrew)",
+      "category": "أدوات وتطبيقات",
+      "size": "15.0 MB",
+      "version": "1.5.2",
+      "cover_url": "https://raw.githubusercontent.com/bucanero/apollo-ps4/main/data/icon0.png",
+      "base_pkg_url": "https://github.com/bucanero/apollo-ps4/releases/download/v1.5.2/apollo-ps4.pkg",
       "update_pkg_url": "",
       "dlc_list": []
     }
