@@ -28,30 +28,41 @@ jobs:
           curl -fL "https://raw.githubusercontent.com/nlohmann/json/v3.11.3/single_include/nlohmann/json.hpp" -o build/json.hpp
           python3 - <<'PY'
           import json, os, subprocess
+          from concurrent.futures import ThreadPoolExecutor
           with open("server/games.json", encoding="utf-8") as f:
               games = json.load(f)["games"]
           os.makedirs("build/assets", exist_ok=True)
-          for game in games:
+
+          def make_cover(game):
               game_id = game["id"]
               source = "/tmp/" + game_id + ".img"
               output = "build/assets/" + game_id + ".bmp"
               url = game.get("cover_url", "")
               ok = bool(url) and subprocess.run(
-                  ["curl", "-fLsS", "--max-time", "25", url, "-o", source],
+                  ["curl", "-fLsS", "--max-time", "12", url, "-o", source],
                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
               ).returncode == 0
               if ok:
                   result = subprocess.run(
-                      ["convert", source, "-auto-orient", "-thumbnail", "512x512",
-                       "-background", "#080c16", "-gravity", "center", "-extent", "512x512",
+                      ["convert", source, "-auto-orient", "-thumbnail", "256x360",
+                       "-background", "#080c16", "-gravity", "center", "-extent", "256x360",
                        "BMP3:" + output],
                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
                   )
                   ok = result.returncode == 0 and os.path.getsize(output) > 1000 if os.path.exists(output) else False
               if not ok:
-                  subprocess.run(["convert", "-size", "512x512", "gradient:#101a30-#273b65", "-gravity", "center", "-font", "DejaVu-Sans-Bold", "-pointsize", "42", "-fill", "white", "-annotate", "+0+0", game.get("title_en", game_id)[:18], "BMP3:" + output], check=True)
-              print(("cover ready: " if ok else "cover fallback: ") + game_id)
-          PY
+                  subprocess.run(
+                      ["convert", "-size", "256x360", "gradient:#101a30-#273b65",
+                       "-gravity", "center", "-font", "DejaVu-Sans-Bold", "-pointsize", "24",
+                       "-fill", "white", "-annotate", "+0+0", game.get("title_en", game_id)[:18],
+                       "BMP3:" + output], check=True
+                  )
+              return ("cover ready: " if ok else "cover fallback: ") + game_id
+
+          with ThreadPoolExecutor(max_workers=12) as pool:
+              for result in pool.map(make_cover, games):
+                  print(result)
+          PY          PY
           test -s build/json.hpp
           EXPECTED_COVERS=$(python3 -c 'import json; print(len(json.load(open("server/games.json", encoding="utf-8"))["games"]))')
           ACTUAL_COVERS=$(find build/assets -maxdepth 1 -name '*.bmp' | wc -l)
