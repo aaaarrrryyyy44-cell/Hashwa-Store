@@ -174,7 +174,10 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
     int card_w = 320, card_h = 460;
     if (cover_size == COVER_SMALL) { card_w = 250; card_h = 360; }
     if (cover_size == COVER_LARGE) { card_w = 390; card_h = 550; }
-    const int gap = 42, start_x = 120, start_y = 210, visible_cards = 4;
+    // عرض عشرة عناصر في الصفحة الواحدة: خمسة أعمدة وصفّان.
+    const int gap_x = 24, gap_y = 24, start_x = 162, start_y = 176;
+    const int columns = 5, page_size = 10;
+    card_w = 300; card_h = 370;
     SDL_Color cyan = {0, 242, 254, 255}, purple = {139, 92, 246, 255};
     static std::map<std::string, SDL_Texture*> cache;
     static SDL_Renderer* cache_renderer = nullptr;
@@ -182,12 +185,13 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
         for (auto& entry : cache) SDL_DestroyTexture(entry.second);
         cache.clear(); cache_renderer = renderer;
     }
-    int first = (ui.selected_game_idx / visible_cards) * visible_cards;
-    for (int slot = 0; slot < visible_cards; ++slot) {
+    int first = (ui.selected_game_idx / page_size) * page_size;
+    const int page_count = std::min(page_size, static_cast<int>(games.size()) - first);
+    for (int slot = 0; slot < page_count; ++slot) {
         int index = first + slot;
-        if (index >= (int)games.size()) break;
         const GameItem& game = games[index];
-        int x = start_x + slot * (card_w + gap), y = start_y;
+        int x = start_x + (slot % columns) * (card_w + gap_x);
+        int y = start_y + (slot / columns) * (card_h + gap_y);
         bool selected = index == ui.selected_game_idx;
         if (selected) y -= 14;
         DrawRect(renderer, x, y, card_w, card_h, {15, 21, 38, 230}, true);
