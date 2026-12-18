@@ -237,17 +237,18 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
     if (ui.current_tab == 0) {
         RenderGamesGrid(renderer, ui, theme, cover_size, games);
     } else if (ui.current_tab == 1) {
-        // شاشة التنزيلات بتصميم Glassmorphism
-        DrawRect(renderer, 120, 200, SCREEN_WIDTH - 240, 150, {15, 21, 38, 200}, true);
-        DrawNeonGlow(renderer, 120, 200, SCREEN_WIDTH - 240, 150, {0, 242, 254, 255}, {0, 114, 255, 255});
-        DrawRect(renderer, 160, 290, SCREEN_WIDTH - 320, 22, {8, 12, 22, 255}, true);
-        DrawRect(renderer, 160, 290, (SCREEN_WIDTH - 320) * 65 / 100, 22, {0, 242, 254, 255}, true);
+        DrawRect(renderer, 120, 200, SCREEN_WIDTH - 240, 230, {15, 21, 38, 200}, true);
+        DrawNeonGlow(renderer, 120, 200, SCREEN_WIDTH - 240, 230, {0, 242, 254, 255}, {0, 114, 255, 255});
+        DrawText(renderer, 170, 255, "DOWNLOADED PKG FILES ARE SAVED TO", 4, {255,255,255,255});
+        DrawText(renderer, 170, 330, "/DATA/HASHWASTORE/DOWNLOADS", 4, {120,210,245,255});
+        DrawText(renderer, 170, 385, "INSTALL THE PKG WITH GOLDHEN PACKAGE INSTALLER", 2, {190,195,215,255});
     } else if (ui.current_tab == 2) {
-        // شاشة الإعدادات
-        for (int i = 0; i < 3; i++) {
-            DrawRect(renderer, 120, 200 + i * 115, SCREEN_WIDTH - 240, 88, {15, 21, 38, 200}, true);
-            DrawRect(renderer, 120, 200 + i * 115, SCREEN_WIDTH - 240, 88, {255, 255, 255, 35}, false);
-        }
+        DrawRect(renderer, 120, 200, SCREEN_WIDTH - 240, 390, {15, 21, 38, 200}, true);
+        DrawNeonGlow(renderer, 120, 200, SCREEN_WIDTH - 240, 390, {0, 242, 254, 255}, {139, 92, 246, 255});
+        DrawText(renderer, 170, 250, "SETTINGS", 4, {255,255,255,255});
+        DrawText(renderer, 170, 330, "DPAD LEFT / RIGHT : COVER SIZE", 3, {220,225,240,255});
+        DrawText(renderer, 170, 405, "Y BUTTON : SWITCH LANGUAGE", 3, {220,225,240,255});
+        DrawText(renderer, 170, 480, "X BUTTON : CHANGE THEME COLOR", 3, {220,225,240,255});
     }
 
     if (ui.show_game_modal) {
