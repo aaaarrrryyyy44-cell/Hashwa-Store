@@ -157,6 +157,20 @@ int main(int argc, char* argv[]) {
                         game.category = item.value("category", std::string());
                         game.version = item.value("version", std::string());
                         game.size = item.value("size", std::string());
+                        game.rating = item.value("rating", std::string("N/A"));
+                        game.players = item.value("players", std::string("N/A"));
+                        game.age_rating = item.value("age_rating", std::string("Not rated"));
+                        game.description = item.value("description", std::string());
+                        if (item.contains("dlc_list") && item["dlc_list"].is_array()) {
+                            for (const auto& dlc : item["dlc_list"]) {
+                                DlcItem entry;
+                                entry.name_ar = dlc.value("name_ar", std::string());
+                                entry.name_en = dlc.value("name_en", std::string());
+                                entry.size = dlc.value("size", std::string());
+                                entry.url = dlc.value("url", std::string());
+                                game.dlcs.push_back(entry);
+                            }
+                        }
                         game.cover_url = item.value("cover_url", std::string());
                         game.bg_url = item.value("bg_url", std::string());
                         game.base_pkg = item.value("base_pkg_url", std::string());
