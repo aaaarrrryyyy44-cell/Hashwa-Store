@@ -62,3 +62,10 @@ Resume from “Next batch — Batch 2”. Preserve the requirements above and up
 - Corrected the workflow: linker output is now build/eboot.elf; create-fself receives -in=build/eboot.elf --out=build/eboot.oelf --eboot=build/eboot.bin --paid 0x3800000000000011.
 - Added standard SFO entries APP_TYPE=1, ATTRIBUTE=0, DOWNLOAD_DATA_SIZE=0, SYSTEM_VER=0.
 - Fix commit: a9abf132bc2e7ee3d27022626129fbfd87dc7781. Actions run #46 (ID 50300054949) is in progress; do not install the prior artifact again.
+
+
+## Batch 2 continuation — runtime modules in PKG
+- Audited the official OpenOrbis SDL2 sample Makefile and README. The sample explicitly packages dependency modules under `sce_module`, naming `libc.prx` and `libSceFios2.prx`; the project GP4 previously included only EBOOT and two sce_sys files.
+- Confirmed the successful prior run's PKG log reported only 2 files in the inner PFS, matching the incomplete GP4 file list. This did not prove the modules are the sole launch issue, but it confirmed they were absent.
+- Updated `.github/workflows/build_pkg.yml` to download those two PRX files from the official OpenOrbis repository at pinned revision `0a1aaf9dd4a92695538bdeb09fb056d06dd11725`, verify they are non-empty, and include both in the GP4 package.
+- Change commit: `820319148a920d4455b1c93e0ca5eccad2ca85a2`. Awaiting Actions validation. Do not install this build unless its workflow succeeds and artifact contents are checked.
