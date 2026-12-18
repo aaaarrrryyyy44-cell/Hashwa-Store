@@ -2,6 +2,7 @@
 #include "config.h"
 #include <SDL2/SDL.h>
 #include <map>
+#include <algorithm>
 #include <array>
 #include <string>
 
@@ -257,10 +258,15 @@ void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const
     const char* labels[3] = {"BASE GAME", "GAME UPDATE", "DLC / ADD-ONS"};
     for (int i = 0; i < 3; i++) {
         int ry = my + 335 + i * 105;
-        const bool selected = i == selected_option;
+        const bool selected = (i == selected_option) || (i == 2 && selected_option >= 2);
         DrawRect(renderer, mx + 60, ry, mw - 500, 82, selected ? SDL_Color{20,55,92,220} : SDL_Color{255,255,255,16}, true);
         DrawRect(renderer, mx + 60, ry, mw - 500, 82, selected ? SDL_Color{0,242,254,220} : SDL_Color{255,255,255,35}, false);
         DrawText(renderer, mx + 90, ry + 25, labels[i], 3, {255,255,255,255});
+        if (i == 2 && !game.dlcs.empty()) {
+            const int dlc_index = std::max(0, std::min(selected_option - 2, static_cast<int>(game.dlcs.size()) - 1));
+            const std::string dlc_name = game.dlcs[dlc_index].name_en.empty() ? game.dlcs[dlc_index].name_ar : game.dlcs[dlc_index].name_en;
+            DrawText(renderer, mx + 90, ry + 54, dlc_name.substr(0, 28), 2, {170,205,235,255});
+        }
         const bool available = (i == 0) ? !game.base_pkg.empty() :
                                (i == 1) ? !game.update_pkg.empty() : !game.dlcs.empty();
         DrawText(renderer, mx + mw - 650, ry + 30, available ? "AVAILABLE" : "NOT LISTED", 2,
