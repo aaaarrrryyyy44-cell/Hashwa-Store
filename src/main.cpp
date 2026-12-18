@@ -148,7 +148,9 @@ static bool InitializeNetwork() {
     set_auto_redirect(g_http_template, 1);
     sceHttpSetConnectTimeOut(g_http_template, 20000000);
     sceHttpSetSendTimeOut(g_http_template, 30000000);
-    sceHttpSetRecvTimeOut(g_http_template, 30000000);
+    using HttpSetRecvTimeoutFn = int32_t (*)(int32_t, uint32_t);
+    const auto set_recv_timeout = reinterpret_cast<HttpSetRecvTimeoutFn>(&sceHttpSetRecvTimeOut);
+    set_recv_timeout(g_http_template, 30000000);
     return true;
 }
 
@@ -410,9 +412,9 @@ int main(int argc, char* argv[]) {
         const bool downloaded = HttpDownloadFile(URL_GAMES_JSON, pending_catalog);
         bool catalog_valid = false;
         if (downloaded) {
+            nlohmann::json pending_json;
             try {
                 std::ifstream pending_file(pending_catalog.c_str());
-                nlohmann::json pending_json;
                 pending_file >> pending_json;
                 catalog_valid = pending_json.is_object() &&
                     pending_json.contains("games") && pending_json["games"].is_array() &&
