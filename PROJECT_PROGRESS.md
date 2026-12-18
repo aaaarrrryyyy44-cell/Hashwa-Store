@@ -101,3 +101,23 @@ Resume from “Next batch — Batch 2”. Preserve the requirements above and up
 
 - Follow-up controller investigation found that this PS4 SDL port should not rely on SDL GameController discovery alone. Added native ScePad initialization using the initial PS4 user, opened the standard controller, polled its real button bitmask each frame, and translated Cross/Circle/Square/Triangle, shoulders, D-pad, and Options into the UI's existing SDL button events. Added pad/user-service cleanup and D-pad up/down navigation for the two-row grid.
 - Native input implementation commit: 09e3957; vertical grid navigation commit: 0391b65. These compile/runtime changes are pending Actions validation and physical DualShock 4 testing.
+
+## Batch 5 — AAA catalogue, Arabic-first UI, and installation flow (2026-12-18)
+
+- Catalogue is now exactly 200 games + 10 apps = 210 unique entries. All entries have Arabic/English names, descriptions, version, size, rating, player count, age rating, and category. A CI validator (tools/validate_catalog.py) rejects missing fields, duplicate IDs, incorrect counts, or app entries without a cover and direct PKG URL.
+- Curated the ten app entries to match the agreed count: Apollo Save Tool, SimpleFTP, OrbisFTP, Playtube, Playfin, Switchfin, FPKGi+, BTAudio4, PS4 Web Audio, and Remote PKG Installer NextGen. Four extra app entries were removed.
+- Added a separate Apps tab alongside Games, Downloads, and Settings. Games and apps render from their own filtered catalogues. The 10-item, five-column/two-row grid remains navigable by D-pad.
+- Replaced stretched poster rendering with portrait-fit covers, dynamic centering, and a per-entry 320x180 blurred cinematic background generated at build time. 100 game entries with no source cover URL receive unique designed poster fallbacks; the remaining 110 entries use their provided cover sources. These 100 are designed fallbacks, not official game artwork.
+- Added pre-shaped Arabic bitmaps generated during CI with Noto Arabic fonts, arabic-reshaper, and python-bidi. The native SDL UI now uses those assets for Arabic tab labels, game/app titles, details, metadata, downloads, settings, footer controls, and status messages. Arabic is the default language; English remains available in Settings.
+- Added interactive UI tones for controller actions. Audio initialization is optional so an unavailable audio backend cannot prevent the app from launching.
+- Added a BGFT-based PS4 package installation flow. A completed download is passed to the system installer and the PS4 notification handles installation progress. The app validates the PKG title ID and deliberately refuses to uninstall an existing title or replace itself while running.
+- Moved downloads/install into a background worker so the interface does not freeze during a package transfer. The Downloads tab displays the current operation status and up to four downloaded PKG filenames/sizes.
+- Version bumped to app 1.1.0 / SFO 01.02. server/version.json no longer contains the fake YOUR_USERNAME URL; it points to the repository's Actions page.
+- Build validation evidence:
+  - Run #132 (50345032307) succeeded after BGFT/AppInstUtil integration and produced a PKG artifact of 242,842,683 bytes.
+  - Run #140 (50345673337) succeeded with the background download worker.
+  - Run #145 (50345810519) succeeded with the Arabic downloads empty-state and downloads-list UI; artifact size 243,104,925 bytes.
+  - Run #139 (50345563931) succeeded with the strict 200-game/10-app catalogue validator.
+  - Latest changes after run #145 (optional audio initialization, metadata cleanup, and dynamic grid centering) are still being validated in Actions run #148 (50346155925).
+- Important limits: no new PKG has been installed or exercised on the actual PS4 after these changes. Build success proves compilation and package creation only. ScePad, the audio backend, BGFT install path, downloads, and visual layout still require a physical PS4/GoldHEN test. The current package identity remains HSHW00002; the previously installed app was HSHW00001, so the new package will remain a separate tile until the old package's exact CONTENT_ID is verified.
+- Game download URLs remain intentionally blank because the user said they will add those links. The ten app package URLs are populated. GameBato is still excluded because its firmware 13.50 compatibility was not verified.
