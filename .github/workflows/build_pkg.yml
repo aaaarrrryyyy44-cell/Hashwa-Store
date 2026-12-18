@@ -1,70 +1,50 @@
-name: Build Real PS4 PKG (Hashwa Store)
-
+name: Build PS4 PKG
 on:
   push:
     branches: [ "main" ]
   workflow_dispatch:
-
 jobs:
   build:
     runs-on: ubuntu-22.04
-
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Install Dependencies & OpenOrbis
+      - uses: actions/checkout@v4
+      - name: Setup Tools
         run: |
           sudo apt-get update -y
           sudo apt-get install -y clang lld unzip curl python3 dotnet-runtime-6.0
-          mkdir -p /opt/OpenOrbis /tmp/pkgtool build/sce_sys
-
-          curl -L https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.3/OpenOrbis-PS4-Toolchain-v0.5.3.tar.gz -o /tmp/oo.tar.gz
-          tar -xzf /tmp/oo.tar.gz -C /opt/OpenOrbis
-
-          curl -L https://github.com/maxton/LibOrbisPkg/releases/download/v0.2/PkgTool.Core-linux-x64.zip -o /tmp/pkgtool.zip
-          unzip -q /tmp/pkgtool.zip -d /tmp/pkgtool
-          chmod +x /tmp/pkgtool/PkgTool.Core
-
-      - name: Compile C++ Code to eboot.bin
+          mkdir -p /opt/oo /tmp/pkg build/sce_sys
+          curl -L https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.3/OpenOrbis-PS4-Toolchain-v0.5.3.tar.gz -o /tmp/oo.tgz
+          tar -xzf /tmp/oo.tgz -C /opt/oo
+          curl -L https://github.com/maxton/LibOrbisPkg/releases/download/v0.2/PkgTool.Core-linux-x64.zip -o /tmp/pkg.zip
+          unzip -q /tmp/pkg.zip -d /tmp/pkg
+          chmod +x /tmp/pkg/PkgTool.Core
+      - name: Compile EBOOT
         env:
-          OO_PS4_TOOLCHAIN: /opt/OpenOrbis
+          OO_PS4_TOOLCHAIN: /opt/oo
         run: |
           clang++ --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables \
-            -I"$OO_PS4_TOOLCHAIN/include" -I"$OO_PS4_TOOLCHAIN/include/c++/v1" \
-            -L"$OO_PS4_TOOLCHAIN/lib" -Wl,-T"$OO_PS4_TOOLCHAIN/link.x" \
-            -Wl,--build-id=none "$OO_PS4_TOOLCHAIN/lib/crt1.o" \
+            -I"$OO_PS4_TOOLCHAIN/include" \
+            -I"$OO_PS4_TOOLCHAIN/include/c++/v1" \
+            -L"$OO_PS4_TOOLCHAIN/lib" \
+            -Wl,-T"$OO_PS4_TOOLCHAIN/link.x" \
+            -Wl,--build-id=none \
+            "$OO_PS4_TOOLCHAIN/lib/crt1.o" \
             src/main.cpp src/ui.cpp -lkernel -lc -lc++ -o build/eboot.oelf
-
           "$OO_PS4_TOOLCHAIN/bin/linux/create-fself" -in=build/eboot.oelf --out=build/eboot.bin --eboot=build/eboot.bin
-          rm -f build/eboot.oelf
-
-      - name: Generate System Files & Package fPKG
+      - name: Make PKG
         run: |
-          python3 -c "
-          import zlib, struct
-          def make_png(w, h, color):
-              raw = b''.join(b'\x00' + bytes(color) * w for _ in range(h))
-              def chunk(tag, data):
-                  return struct.pack('!I', len(data)) + tag + data + struct.pack('!I', zlib.crc32(tag + data) & 0xffffffff)
-              return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('!IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b'')
-          with open('build/sce_sys/icon0.png', 'wb') as f:
-              f.write(make_png(512, 512, (0, 112, 209)))
-          "
-          /tmp/pkgtool/PkgTool.Core sfo_new build/sce_sys/param.sfo
-          /tmp/pkgtool/PkgTool.Core sfo_setentry build/sce_sys/param.sfo TITLE_ID --type Utf8 --maxsize 12 --value HSHW00001
-          /tmp/pkgtool/PkgTool.Core sfo_setentry build/sce_sys/param.sfo TITLE --type Utf8 --maxsize 128 --value "Hashwa Store"
-          /tmp/pkgtool/PkgTool.Core sfo_setentry build/sce_sys/param.sfo CONTENT_ID --type Utf8 --maxsize 48 --value "IV0000-HSHW00001_00-HASHWASTORE00001"
-          /tmp/pkgtool/PkgTool.Core sfo_setentry build/sce_sys/param.sfo CATEGORY --type Utf8 --maxsize 4 --value "gd"
-          /tmp/pkgtool/PkgTool.Core sfo_setentry build/sce_sys/param.sfo APP_VER --type Utf8 --maxsize 8 --value "01.00"
-          /tmp/pkgtool/PkgTool.Core sfo_setentry build/sce_sys/param.sfo VERSION --type Utf8 --maxsize 8 --value "01.00"
-
-          /tmp/pkgtool/PkgTool.Core pkg_makegp4 --content-id IV0000-HSHW00001_00-HASHWASTORE00001 build/ build/Hashwa-Store.gp4
-          /tmp/pkgtool/PkgTool.Core pkg_build build/Hashwa-Store.gp4 .
+          python3 -c 'import zlib,struct;r=b"".join(b"\x00"+b"\x00\x70\xd1"*512 for _ in range(512));c=lambda t,d:struct.pack("!I",len(d))+t+d+struct.pack("!I",zlib.crc32(t+d)&0xffffffff);open("build/sce_sys/icon0.png","wb").write(b"\x89PNG\r\n\x1a\n"+c(b"IHDR",struct.pack("!IIBBBBB",512,512,8,2,0,0,0))+c(b"IDAT",zlib.compress(r))+c(b"IEND",b""))'
+          /tmp/pkg/PkgTool.Core sfo_new build/sce_sys/param.sfo
+          /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo TITLE_ID --type Utf8 --maxsize 12 --value HSHW00001
+          /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo TITLE --type Utf8 --maxsize 128 --value "Hashwa Store"
+          /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo CONTENT_ID --type Utf8 --maxsize 48 --value "IV0000-HSHW00001_00-HASHWASTORE00001"
+          /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo CATEGORY --type Utf8 --maxsize 4 --value "gd"
+          /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo APP_VER --type Utf8 --maxsize 8 --value "01.00"
+          /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo VERSION --type Utf8 --maxsize 8 --value "01.00"
+          /tmp/pkg/PkgTool.Core pkg_makegp4 --content-id IV0000-HSHW00001_00-HASHWASTORE00001 build/ build/app.gp4
+          /tmp/pkg/PkgTool.Core pkg_build build/app.gp4 .
           mv IV0000-HSHW00001_00-HASHWASTORE00001.pkg Hashwa-Store.pkg
-
-      - name: Upload Real PS4 PKG
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: Hashwa-Store-PKG
           path: Hashwa-Store.pkg
