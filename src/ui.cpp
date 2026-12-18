@@ -430,7 +430,7 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
         } else {
             DrawText(renderer, 170, 255, "DOWNLOADED PKG FILES ARE SAVED TO", 4, {255,255,255,255});
             DrawText(renderer, 170, 330, "/DATA/HASHWASTORE/DOWNLOADS", 4, {120,210,245,255});
-            DrawText(renderer, 170, 385, "INSTALL THE PKG WITH GOLDHEN PACKAGE INSTALLER", 2, {190,195,215,255});
+            DrawText(renderer, 170, 385, "DOWNLOADS ARE SAVED THEN SENT TO PS4 SYSTEM INSTALLER", 2, {190,195,215,255});
         }
         const std::string& download_status = download_progress.status;
         if (lang == LANG_AR) {
