@@ -1,6 +1,6 @@
 {
   "latest_version": "1.2.0",
-  "version_code": 3,
+  "version_code": 4,
   "changelog_ar": "واجهة إنجليزية افتراضية، كتالوج هجين مع ذاكرة محلية عند انقطاع الإنترنت، وإظهار التطبيقات المثبت توافقها مع PS4 13.50 فقط.",
   "changelog_en": "English-first UI, hybrid online catalog with offline cache, and strict PS4 firmware 13.50 app compatibility filtering.",
   "download_page": "https://github.com/aaaarrrryyyy44-cell/Hashwa-Store/actions"
