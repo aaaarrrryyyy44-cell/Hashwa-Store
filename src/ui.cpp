@@ -375,8 +375,9 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
             if (download_status.find("Downloading") != std::string::npos) status_asset = "ui_status_downloading";
             else if (download_status.find("Installation started") != std::string::npos) status_asset = "ui_status_installing";
             else if (download_status.find("not available") != std::string::npos) status_asset = "ui_status_unavailable";
+            else if (download_status.find("not started") != std::string::npos || download_status.find("already installed") != std::string::npos ||
+                     download_status.find("failed") != std::string::npos || download_status.find("Failed") != std::string::npos) status_asset = "ui_status_failed";
             else if (download_status.find("Downloaded") != std::string::npos) status_asset = "ui_status_downloaded";
-            else if (download_status.find("failed") != std::string::npos || download_status.find("Failed") != std::string::npos) status_asset = "ui_status_failed";
             DrawArabicAsset(renderer, status_asset, 170, 485, 900, 72);
         } else {
             DrawText(renderer, 170, 485, download_status.substr(0, 90), 2, {160,210,240,255});
