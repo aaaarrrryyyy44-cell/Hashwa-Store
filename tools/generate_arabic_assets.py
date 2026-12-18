@@ -94,11 +94,11 @@ labels = {
     "settings_controls":"يمين ويسار: تغيير الحجم   مثلث: اللغة   مربع: اللون",
     "downloads_title":"ملفات الحزم التي تم تنزيلها",
     "downloads_path":"مسار الحفظ: /data/HashwaStore/downloads",
-    "downloads_note":"يمكن تثبيت ملفات PKG من مثبت الحزم في GoldHEN",
+    "downloads_note":"يبدأ التثبيت عبر مثبت النظام وتظهر حالته في إشعارات البلايستيشن",
     "action_app":"تنزيل التطبيق", "action_base":"تنزيل اللعبة الأساسية",
     "action_update":"تنزيل تحديث اللعبة", "action_dlc":"الإضافات والمحتويات",
     "available":"الرابط متوفر", "not_listed":"لا يوجد رابط",
-    "footer_select":"× تحديد", "footer_back":"○ رجوع", "footer_tabs":"L1 / R1 الأقسام", "status_ready":"جاهز", "status_downloading":"جارٍ التنزيل", "status_downloaded":"اكتمل التنزيل", "status_failed":"فشل التنزيل",
+    "footer_select":"× تحديد", "footer_back":"○ رجوع", "footer_tabs":"L1 / R1 الأقسام", "status_ready":"جاهز", "status_downloading":"جارٍ التنزيل", "status_downloaded":"اكتمل التنزيل", "status_failed":"تعذر إكمال العملية", "status_installing":"بدأ التثبيت عبر النظام", "status_unavailable":"لا يوجد رابط تنزيل",
 }
 for key, value in labels.items():
     if key.startswith("tab_"):
