@@ -167,6 +167,14 @@ void RenderOrbisBackground(SDL_Renderer* renderer, const GameItem* selected_game
     DrawRect(renderer, 0, 0, 620, 380, {139, 92, 246, 24}, true);
     // خط ضوئي سماوي خفيف في أسفل الشاشة
     DrawRect(renderer, 0, SCREEN_HEIGHT - 8, SCREEN_WIDTH, 8, {0, 242, 254, 160}, true);
+
+    // Subtle moving light ribbons keep the selected artwork backdrop alive without video decoding.
+    const Uint32 tick = SDL_GetTicks();
+    for (int i = 0; i < 4; ++i) {
+        const int x = static_cast<int>((tick / 22 + i * 510) % (SCREEN_WIDTH + 300)) - 300;
+        DrawRect(renderer, x, 170 + i * 185, 250, 3, {0, 210, 255, 24}, true);
+        DrawRect(renderer, x + 90, 172 + i * 185, 90, 2, {150, 110, 255, 22}, true);
+    }
 }
 
 // رسم الشريط العلوي الزجاجي (Glassmorphism Navbar)
@@ -209,6 +217,38 @@ void RenderTopBar(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& t
     }
 }
 
+
+static void RenderSearchPanel(SDL_Renderer* renderer, const StoreUI& ui) {
+    const int x = 120, y = 128, w = SCREEN_WIDTH - 240, h = 48;
+    DrawRect(renderer, x, y, w, h, {8, 14, 28, 225}, true);
+    DrawRect(renderer, x, y, w, h, ui.search_active ? SDL_Color{0, 242, 254, 230} : SDL_Color{255,255,255,55}, false);
+    DrawText(renderer, x + 18, y + 17, "SEARCH / GAME TITLE / CUSA ID:", 2, {125,210,245,255});
+    DrawText(renderer, x + 590, y + 15, ui.search_query.empty() ? "PRESS OPTIONS TO SEARCH" : ui.search_query, 2, {255,255,255,255});
+
+    if (!ui.search_active) return;
+    DrawRect(renderer, 130, 690, SCREEN_WIDTH - 260, 310, {3, 7, 16, 245}, true);
+    DrawRect(renderer, 130, 690, SCREEN_WIDTH - 260, 310, {0, 242, 254, 120}, false);
+    static const char* keys[40] = {
+        "0","1","2","3","4","5","6","7","8","9",
+        "Q","W","E","R","T","Y","U","I","O","P",
+        "A","S","D","F","G","H","J","K","L","SPACE",
+        "Z","X","C","V","B","N","M","BACK","CLEAR","DONE"
+    };
+    const int key_w = 145, key_h = 52, gap = 14, start_x = 190, start_y = 720;
+    for (int i = 0; i < 40; ++i) {
+        const int col = i % 10, row = i / 10;
+        const int kx = start_x + col * (key_w + gap);
+        const int ky = start_y + row * (key_h + 10);
+        const bool selected = i == ui.search_key_idx;
+        DrawRect(renderer, kx, ky, key_w, key_h,
+                 selected ? SDL_Color{0, 114, 255, 235} : SDL_Color{28, 38, 58, 235}, true);
+        DrawRect(renderer, kx, ky, key_w, key_h,
+                 selected ? SDL_Color{0, 242, 254, 255} : SDL_Color{255,255,255,55}, false);
+        DrawText(renderer, kx + 18, ky + 18, keys[i], 2, {255,255,255,255});
+    }
+    DrawText(renderer, 190, 970, "CROSS: TYPE   CIRCLE: BACKSPACE   OPTIONS: DONE", 2, {155,205,235,255});
+}
+
 // رسم شبكة الألعاب الاحترافية ببطاقات زجاجية وتوهج نيون
 void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games, Language lang) {
     int card_w = 320, card_h = 370;
@@ -218,7 +258,7 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
     const int gap_x = 18, gap_y = 20;
     const int columns = 5, page_size = 10;
     const int start_x = (SCREEN_WIDTH - (columns * card_w + (columns - 1) * gap_x)) / 2;
-    const int start_y = 170;
+    const int start_y = 190;
     SDL_Color cyan = {0, 242, 254, 255}, purple = {139, 92, 246, 255};
     static std::map<std::string, SDL_Texture*> cache;
     static SDL_Renderer* cache_renderer = nullptr;
@@ -359,6 +399,7 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
     RenderTopBar(renderer, ui, theme, lang);
 
     if (ui.current_tab == 0 || ui.current_tab == 1) {
+        RenderSearchPanel(renderer, ui);
         RenderGamesGrid(renderer, ui, theme, cover_size, active_items, lang);
     } else if (ui.current_tab == 2) {
         DrawRect(renderer, 120, 200, SCREEN_WIDTH - 240, 500, {15, 21, 38, 200}, true);
@@ -394,11 +435,13 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
             DrawArabicAsset(renderer, "ui_settings_language", 170, 405, 1120, 72);
             DrawArabicAsset(renderer, "ui_settings_theme", 170, 485, 1120, 72);
             DrawArabicAsset(renderer, "ui_settings_controls", 170, 560, 1500, 72);
+            DrawText(renderer, 170, 650, "ABD ALMJEED AJEAN 506", 3, {0,242,254,255});
         } else {
             DrawText(renderer, 170, 250, "SETTINGS", 4, {255,255,255,255});
             DrawText(renderer, 170, 330, "DPAD LEFT / RIGHT : COVER SIZE", 3, {220,225,240,255});
             DrawText(renderer, 170, 405, "Y BUTTON : SWITCH LANGUAGE", 3, {220,225,240,255});
             DrawText(renderer, 170, 480, "X BUTTON : CHANGE THEME COLOR", 3, {220,225,240,255});
+            DrawText(renderer, 170, 650, "ABD ALMJEED AJEAN 506", 3, {0,242,254,255});
         }
     }
 
