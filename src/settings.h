@@ -4,6 +4,7 @@
 #include <fstream>
 #include <vector>
 #include <string>
+#include <sys/stat.h>
 #include "config.h"
 #include "ui.h"
 
@@ -38,6 +39,7 @@ public:
 
     // حفظ الإعدادات في ذاكرة الجهاز
     void Save() {
+        mkdir("/data/HashwaStore", 0777);
         std::ofstream file(SETTINGS_FILE_PATH);
         if (file.is_open()) {
             file << (int)current_lang << "\n";
