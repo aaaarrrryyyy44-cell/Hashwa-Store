@@ -407,14 +407,40 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    // ابدأ بالفيديو، ثم فعّل نظام يد التحكم.
-    // تهيئة الفيديو وعصا التحكم معاً منذ البداية؛ بعض منافذ SDL لا تلتقط
-    // أجهزة التحكم إذا بدأ نظام GameController بعد إنشاء نظام الفيديو.
+    // افتح يد البلايستيشن عبر ScePad قبل SDL؛ لا نسمح لـ SDL بامتلاك
+    // جهاز التحكم لأن القراءة الأصلية هي المسار المعتمد على PS4.
+    int native_pad = -1;
+    int native_user_id = -1;
+    bool user_service_ready = false;
+    const int pad_init_rc = scePadInit();
+    if (startup_log.is_open()) startup_log << "scePadInit rc: " << pad_init_rc << std::endl;
+    if (pad_init_rc >= 0) {
+        OrbisUserServiceInitializeParams user_params = {};
+        user_params.priority = ORBIS_KERNEL_PRIO_FIFO_LOWEST;
+        const int user_init_rc = sceUserServiceInitialize(&user_params);
+        if (startup_log.is_open()) startup_log << "sceUserServiceInitialize rc: " << user_init_rc << std::endl;
+        if (user_init_rc >= 0) {
+            user_service_ready = true;
+            const int initial_user_rc = sceUserServiceGetInitialUser(&native_user_id);
+            if (startup_log.is_open()) startup_log << "sceUserServiceGetInitialUser rc: " << initial_user_rc << " user: " << native_user_id << std::endl;
+            if (initial_user_rc >= 0)
+                native_pad = scePadOpen(native_user_id, ORBIS_PAD_PORT_TYPE_STANDARD, 0, NULL);
+        }
+    }
+    if (startup_log.is_open()) {
+        startup_log << "Native ScePad handle: " << native_pad << std::endl;
+        startup_log.flush();
+    }
+    uint32_t previous_pad_buttons = 0;
+
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER) < 0) {
-        log_error("SDL_Init video/joystick/gamecontroller failed");
+    if (SDL_Init(SDL_INIT_VIDEO) < 0) {
+        log_error("SDL_Init video failed");
+        if (native_pad >= 0) scePadClose(native_pad);
+        if (user_service_ready) sceUserServiceTerminate();
         return -1;
     }
+    SDL_EventState(SDL_CONTROLLERBUTTONDOWN, SDL_ENABLE);
 
     if (SDL_InitSubSystem(SDL_INIT_AUDIO) == 0) {
         SDL_AudioSpec audio_spec = {};
@@ -428,44 +454,6 @@ int main(int argc, char* argv[]) {
     } else {
         log_error("SDL audio subsystem unavailable; continuing without UI sounds");
     }
-
-    SDL_GameController* controller = nullptr;
-    SDL_JoystickEventState(SDL_ENABLE);
-    SDL_GameControllerEventState(SDL_ENABLE);
-    const int joystick_count = SDL_NumJoysticks();
-    if (startup_log.is_open()) {
-        startup_log << "SDL joystick devices detected: " << joystick_count << std::endl;
-        startup_log.flush();
-    }
-    for (int i = 0; i < joystick_count; ++i) {
-        if (SDL_IsGameController(i)) {
-            controller = SDL_GameControllerOpen(i);
-            if (controller) break;
-        }
-    }
-    if (!controller) log_error("No mapped SDL game controller detected at startup");
-
-    // استخدم واجهة ScePad الأصلية للبلايستيشن؛ SDL GameController وحده لا يضمن
-    // وصول أزرار DualShock 4 على منفذ OpenOrbis.
-    int native_pad = -1;
-    int native_user_id = -1;
-    bool user_service_ready = false;
-    if (scePadInit() >= 0) {
-        OrbisUserServiceInitializeParams user_params = {};
-        user_params.priority = ORBIS_KERNEL_PRIO_FIFO_LOWEST;
-        if (sceUserServiceInitialize(&user_params) >= 0) {
-            user_service_ready = true;
-            if (sceUserServiceGetInitialUser(&native_user_id) >= 0) {
-                native_pad = scePadOpen(native_user_id, ORBIS_PAD_PORT_TYPE_STANDARD, 0, NULL);
-            }
-        }
-    }
-    if (startup_log.is_open()) {
-        startup_log << "Native ScePad handle: " << native_pad
-                    << " user: " << native_user_id << std::endl;
-        startup_log.flush();
-    }
-    uint32_t previous_pad_buttons = 0;
 
     SDL_Window* window = SDL_CreateWindow(
         APP_NAME_EN,
@@ -533,7 +521,7 @@ int main(int argc, char* argv[]) {
                         pad_event.cbutton.which = 0;
                         pad_event.cbutton.button = mapping.sdl_button;
                         pad_event.cbutton.state = SDL_PRESSED;
-                        SDL_PushEvent(&pad_event);
+                        if (SDL_PushEvent(&pad_event) < 0 && startup_log.is_open()) { startup_log << "SDL_PushEvent failed: " << SDL_GetError() << std::endl; startup_log.flush(); }
                     }
                 }
                 previous_pad_buttons = pad_data.buttons;
@@ -545,15 +533,6 @@ int main(int argc, char* argv[]) {
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_QUIT) {
                 running = false;
-            }
-            if (event.type == SDL_CONTROLLERDEVICEADDED && !controller) {
-                controller = SDL_GameControllerOpen(event.cdevice.which);
-                if (!controller) log_error("Could not open connected game controller");
-            }
-            if (event.type == SDL_CONTROLLERDEVICEREMOVED && controller &&
-                event.cdevice.which == SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller))) {
-                SDL_GameControllerClose(controller);
-                controller = nullptr;
             }
             if (event.type == SDL_CONTROLLERBUTTONDOWN) {
                 PlayUiTone(event.cbutton.button == SDL_CONTROLLER_BUTTON_A ? 880 : (event.cbutton.button == SDL_CONTROLLER_BUTTON_B ? 420 : 680), 34);
@@ -654,7 +633,6 @@ int main(int argc, char* argv[]) {
 
     // تنظيف الموارد عند الإغلاق
     settings.Save();
-    if (controller) SDL_GameControllerClose(controller);
     if (g_ui_audio) { SDL_ClearQueuedAudio(g_ui_audio); SDL_CloseAudioDevice(g_ui_audio); g_ui_audio = 0; }
     if (native_pad >= 0) scePadClose(native_pad);
     if (user_service_ready) sceUserServiceTerminate();
