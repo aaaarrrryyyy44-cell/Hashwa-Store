@@ -284,25 +284,39 @@ int main(int argc, char* argv[]) {
                         ui.show_game_modal = false;
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
-                        if (ui.show_game_modal) ui.modal_option_idx = (ui.modal_option_idx + 1) % 2;
+                        if (ui.show_game_modal) ui.modal_option_idx = (ui.modal_option_idx + 1) % (2 + (games.empty() ? 1 : std::max(1, static_cast<int>(games[ui.selected_game_idx].dlcs.size()))));
                         else if (ui.current_tab == 0 && game_count > 0) ui.selected_game_idx = (ui.selected_game_idx + 1) % game_count;
                         else if (ui.current_tab == 2) settings.cover_size = (settings.cover_size == COVER_LARGE) ? COVER_SMALL : static_cast<CoverSize>(static_cast<int>(settings.cover_size) + 1);
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
-                        if (ui.show_game_modal) ui.modal_option_idx = (ui.modal_option_idx + 1) % 2;
+                        if (ui.show_game_modal) ui.modal_option_idx = (ui.modal_option_idx + 1) % (2 + (games.empty() ? 1 : std::max(1, static_cast<int>(games[ui.selected_game_idx].dlcs.size()))));
                         else if (ui.current_tab == 0 && game_count > 0) ui.selected_game_idx = (ui.selected_game_idx + game_count - 1) % game_count;
                         else if (ui.current_tab == 2) settings.cover_size = (settings.cover_size == COVER_SMALL) ? COVER_LARGE : static_cast<CoverSize>(static_cast<int>(settings.cover_size) - 1);
                         break;
                     case SDL_CONTROLLER_BUTTON_A:
                         if (ui.show_game_modal && game_count > 0 && ui.selected_game_idx < game_count) {
                             const GameItem& selected = games[ui.selected_game_idx];
-                            const std::string& url = (ui.modal_option_idx == 0) ? selected.base_pkg : selected.update_pkg;
+                            std::string url;
+                            std::string package_suffix;
+                            if (ui.modal_option_idx == 0) {
+                                url = selected.base_pkg;
+                                package_suffix = "_base.pkg";
+                            } else if (ui.modal_option_idx == 1) {
+                                url = selected.update_pkg;
+                                package_suffix = "_update.pkg";
+                            } else {
+                                const int dlc_index = ui.modal_option_idx - 2;
+                                if (dlc_index >= 0 && dlc_index < static_cast<int>(selected.dlcs.size())) {
+                                    url = selected.dlcs[dlc_index].url;
+                                    package_suffix = "_dlc_" + std::to_string(dlc_index + 1) + ".pkg";
+                                }
+                            }
                             if (url.empty()) {
                                 download_status = "This package is not available";
                             } else {
                                 mkdir("/data/HashwaStore/downloads", 0777);
                                 const std::string filename = std::string("/data/HashwaStore/downloads/") +
-                                    selected.id + ((ui.modal_option_idx == 0) ? "_base.pkg" : "_update.pkg");
+                                    selected.id + package_suffix;
                                 download_status = "Downloading...";
                                 if (DownloadPkgFile(url, filename)) {
                                     download_status = "Downloaded: " + filename;
