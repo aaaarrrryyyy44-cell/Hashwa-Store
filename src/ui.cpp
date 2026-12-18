@@ -215,8 +215,10 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
     if (cover_size == COVER_SMALL) { card_w = 300; card_h = 350; }
     if (cover_size == COVER_LARGE) { card_w = 330; card_h = 390; }
     // عشرة عناصر في الصفحة: خمسة أعمدة وصفّان مع أغلفة طولية غير مشوهة.
-    const int gap_x = 18, gap_y = 20, start_x = 118, start_y = 170;
+    const int gap_x = 18, gap_y = 20;
     const int columns = 5, page_size = 10;
+    const int start_x = (SCREEN_WIDTH - (columns * card_w + (columns - 1) * gap_x)) / 2;
+    const int start_y = 170;
     SDL_Color cyan = {0, 242, 254, 255}, purple = {139, 92, 246, 255};
     static std::map<std::string, SDL_Texture*> cache;
     static SDL_Renderer* cache_renderer = nullptr;
