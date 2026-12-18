@@ -101,7 +101,12 @@ labels = {
     "footer_select":"× تحديد", "footer_back":"○ رجوع", "footer_tabs":"L1 / R1 الأقسام", "status_ready":"جاهز", "status_downloading":"جارٍ التنزيل", "status_downloaded":"اكتمل التنزيل", "status_failed":"فشل التنزيل",
 }
 for key, value in labels.items():
-    save_text("AR_ui_" + key, value, 900, 72, 34, 1)
+    if key.startswith("tab_"):
+        save_text("AR_ui_" + key, value, 300, 72, 32, 1)
+    elif key.startswith("footer_") or key in ("available", "not_listed"):
+        save_text("AR_ui_" + key, value, 400, 72, 30, 1)
+    else:
+        save_text("AR_ui_" + key, value, 900, 72, 34, 1)
 
 items = catalogue.get("games", [])
 for item in items:
@@ -121,6 +126,7 @@ for item in items:
         "العمر " + str(item.get("age_rating", "—")),
     ])
     save_text("AR_" + item_id + "_title", title, 900, 72, 36, 1)
+    save_text("AR_" + item_id + "_cardtitle", title, 300, 90, 32, 2)
     save_text("AR_" + item_id + "_info", info, 900, 150, 25, 3)
     save_text("AR_" + item_id + "_description", description, 900, 150, 25, 3)
 print("Arabic bitmap assets generated for", len(items), "catalogue entries")
