@@ -101,9 +101,7 @@ jobs:
 
       - name: Make PKG
         run: |
-          python3 -c 'import zlib,struct;r=b"".join(b"\x00"+b"\x00\x70\xd1"*512 for _ in range(512));c=lambda t,d:struct.pack("!I",len(d))+t+d+struct.pack("!I",zlib.crc32(t+d)&0xffffffff);open("build/sce_sys/icon0.png","wb").write(b"\x89PNG\r
-\x1a
-"+c(b"IHDR",struct.pack("!IIBBBBB",512,512,8,2,0,0,0))+c(b"IDAT",zlib.compress(r))+c(b"IEND",b""))'
+          convert -size 512x512 xc:'#0070d1' build/sce_sys/icon0.png
           /tmp/pkg/PkgTool.Core sfo_new build/sce_sys/param.sfo
           /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo APP_TYPE --type Integer --maxsize 4 --value 1
           /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo ATTRIBUTE --type Integer --maxsize 4 --value 0
