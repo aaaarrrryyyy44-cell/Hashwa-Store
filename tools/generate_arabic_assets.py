@@ -98,7 +98,7 @@ labels = {
     "action_app":"تنزيل وتثبيت التطبيق", "action_base":"تنزيل وتثبيت اللعبة الأساسية",
     "action_update":"تنزيل وتثبيت تحديث اللعبة", "action_dlc":"تنزيل وتثبيت الإضافات",
     "available":"الرابط متوفر", "not_listed":"لا يوجد رابط",
-    "footer_select":"× تحديد", "footer_back":"○ رجوع", "footer_tabs":"L1 / R1 الأقسام", "status_ready":"جاهز", "status_downloading":"جارٍ التنزيل", "status_downloaded":"اكتمل التنزيل", "status_failed":"تعذر إكمال العملية", "status_installing":"بدأ التثبيت عبر النظام", "status_unavailable":"لا يوجد رابط تنزيل",
+    "footer_select":"× تحديد", "footer_back":"○ رجوع", "footer_tabs":"L1 / R1 الأقسام", "status_ready":"جاهز", "status_downloading":"جارٍ التنزيل", "status_downloaded":"اكتمل التنزيل", "status_failed":"تعذر إكمال العملية", "status_installing":"بدأ التثبيت عبر النظام", "status_unavailable":"لا يوجد رابط تنزيل", "status_busy":"يوجد تنزيل جارٍ بالفعل",
 }
 for key, value in labels.items():
     if key.startswith("tab_"):
