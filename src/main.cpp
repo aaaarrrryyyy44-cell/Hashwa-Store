@@ -102,6 +102,19 @@ static bool g_net_initialized = false;
 static int g_http_ctx = -1;
 static int g_http_template = -1;
 
+static pthread_mutex_t g_download_mutex = PTHREAD_MUTEX_INITIALIZER;
+static bool g_download_active = false;
+static uint64_t g_download_received = 0;
+static uint64_t g_download_total = 0;
+static std::string g_download_status = "Ready";
+
+static void SetDownloadProgress(uint64_t received, uint64_t total) {
+    pthread_mutex_lock(&g_download_mutex);
+    g_download_received = received;
+    g_download_total = total;
+    pthread_mutex_unlock(&g_download_mutex);
+}
+
 static bool InitializeNetwork() {
     if (sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_NET) < 0) return false;
     if (sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_SSL) < 0) return false;
@@ -148,7 +161,7 @@ static void ShutdownNetwork() {
 }
 
 // لا نعتبر الطلب ناجحاً إلا بعد HTTP 200 وقراءة بيانات فعلية دون خطأ.
-static bool HttpDownloadFile(const std::string& url, const std::string& output_path) {
+static bool HttpDownloadFile(const std::string& url, const std::string& output_path, bool report_progress = false) {
     if (g_http_template < 0) return false;
 
     int connId = sceHttpCreateConnectionWithURL(g_http_template, url.c_str(), 1);
@@ -166,19 +179,29 @@ static bool HttpDownloadFile(const std::string& url, const std::string& output_p
     remove(temp_path.c_str());
     if (sceHttpSendRequest(reqId, NULL, 0) >= 0 &&
         sceHttpGetStatusCode(reqId, &statusCode) >= 0 && statusCode == 200) {
+        int32_t has_content_length = 0;
+        size_t content_length = 0;
+        const bool length_known =
+            sceHttpGetResponseContentLength(reqId, &has_content_length, &content_length) >= 0 &&
+            has_content_length != 0 && content_length > 0;
+        if (report_progress) SetDownloadProgress(0, length_known ? static_cast<uint64_t>(content_length) : 0);
         std::ofstream file(temp_path.c_str(), std::ios::binary | std::ios::trunc);
         if (file.is_open()) {
             unsigned char buffer[32768];
-            long long totalBytes = 0;
+            uint64_t totalBytes = 0;
             bool readError = false;
             int readBytes = 0;
             while ((readBytes = sceHttpReadData(reqId, buffer, sizeof(buffer))) > 0) {
                 file.write(reinterpret_cast<const char*>(buffer), readBytes);
                 if (!file.good()) { readError = true; break; }
-                totalBytes += readBytes;
+                totalBytes += static_cast<uint64_t>(readBytes);
+                if (report_progress) SetDownloadProgress(totalBytes, length_known ? static_cast<uint64_t>(content_length) : 0);
             }
+            file.flush();
+            const bool flush_ok = file.good();
             file.close();
-            success = !readError && readBytes == 0 && totalBytes > 0;
+            const bool length_ok = !length_known || totalBytes == static_cast<uint64_t>(content_length);
+            success = !readError && readBytes == 0 && flush_ok && length_ok && totalBytes > 0;
         }
     }
 
@@ -197,7 +220,7 @@ static bool HttpDownloadFile(const std::string& url, const std::string& output_p
 
 // تحميل ملفات PKG يستخدم اتصال المكتبة نفسه بعد تهيئته.
 bool DownloadPkgFile(const std::string& url, const std::string& output_path) {
-    return HttpDownloadFile(url, output_path);
+    return HttpDownloadFile(url, output_path, true);
 }
 
 // تثبيت PKG عبر خدمة النظام BGFT مثل مثبت GoldHEN؛ لا يحذف أي تطبيق موجود.
@@ -279,21 +302,21 @@ struct DownloadTaskData {
     std::string path;
     std::string title;
 };
-static pthread_mutex_t g_download_mutex = PTHREAD_MUTEX_INITIALIZER;
-static bool g_download_active = false;
-static std::string g_download_status = "Ready";
-
 static void SetDownloadStatus(const std::string& status) {
     pthread_mutex_lock(&g_download_mutex);
     g_download_status = status;
     pthread_mutex_unlock(&g_download_mutex);
 }
 
-static std::string GetDownloadStatus() {
+static DownloadProgress GetDownloadProgress() {
+    DownloadProgress info;
     pthread_mutex_lock(&g_download_mutex);
-    std::string status = g_download_status;
+    info.status = g_download_status;
+    info.received_bytes = g_download_received;
+    info.total_bytes = g_download_total;
+    info.active = g_download_active;
     pthread_mutex_unlock(&g_download_mutex);
-    return status;
+    return info;
 }
 
 static void* DownloadInstallWorker(void* opaque) {
@@ -301,11 +324,11 @@ static void* DownloadInstallWorker(void* opaque) {
     if (DownloadPkgFile(task->url, task->path)) {
         std::string error;
         if (InstallPkgOnPS4(task->path, task->title, error))
-            SetDownloadStatus("Installation started: " + task->title);
+            SetDownloadStatus("Install task submitted to PS4: " + task->title);
         else
             SetDownloadStatus("Downloaded, install not started: " + error);
     } else {
-        SetDownloadStatus("Download failed - check internet");
+        SetDownloadStatus("Download failed - network, server, or incomplete file");
     }
     pthread_mutex_lock(&g_download_mutex);
     g_download_active = false;
@@ -323,6 +346,8 @@ static bool StartDownloadAndInstall(const std::string& url, const std::string& p
     }
     g_download_active = true;
     g_download_status = "Downloading: " + title;
+    g_download_received = 0;
+    g_download_total = 0;
     pthread_mutex_unlock(&g_download_mutex);
 
     DownloadTaskData* task = new DownloadTaskData{url, path, title};
@@ -347,7 +372,7 @@ static std::vector<std::string> ListDownloadedPackages() {
     DIR* directory = opendir("/data/HashwaStore/downloads");
     if (!directory) return packages;
     struct dirent* entry = nullptr;
-    while ((entry = readdir(directory)) != nullptr && packages.size() < 4) {
+    while ((entry = readdir(directory)) != nullptr && packages.size() < 8) {
         const std::string name = entry->d_name;
         if (name.size() < 5 || name.substr(name.size() - 4) != ".pkg") continue;
         const std::string path = std::string("/data/HashwaStore/downloads/") + name;
@@ -796,7 +821,7 @@ int main(int argc, char* argv[]) {
         if (!active_items.empty() && ui.selected_game_idx >= static_cast<int>(active_items.size())) ui.selected_game_idx = 0;
         if (active_items.empty()) ui.selected_game_idx = 0;
         const std::vector<std::string> downloaded_packages = (ui.current_tab == 2) ? ListDownloadedPackages() : std::vector<std::string>();
-        RenderStoreUI(renderer, ui, active_theme, settings.cover_size, filtered_games, filtered_apps, settings.current_lang, GetDownloadStatus(), downloaded_packages);
+        RenderStoreUI(renderer, ui, active_theme, settings.cover_size, filtered_games, filtered_apps, settings.current_lang, GetDownloadProgress(), downloaded_packages);
 
         // تحديث الشاشة
         SDL_RenderPresent(renderer);
