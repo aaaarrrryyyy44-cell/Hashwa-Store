@@ -324,7 +324,8 @@ int main(int argc, char* argv[]) {
         SDL_RenderClear(renderer);
 
         // رسم الواجهة الرسومية كاملة (الشريط العلوي + بطاقات الألعاب + القوائم)
-        if (!games.empty() && ui.selected_game_idx >= static_cast<int>(games.size())) ui.selected_game_idx = 0;\n        RenderStoreUI(renderer, ui, active_theme, settings.cover_size, games);
+        if (!games.empty() && ui.selected_game_idx >= static_cast<int>(games.size())) ui.selected_game_idx = 0;
+        RenderStoreUI(renderer, ui, active_theme, settings.cover_size, games);
 
         // تحديث الشاشة
         SDL_RenderPresent(renderer);
