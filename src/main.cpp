@@ -197,25 +197,29 @@ int main(int argc, char* argv[]) {
     }
 
     // ابدأ بالفيديو، ثم فعّل نظام يد التحكم.
-    if (SDL_Init(SDL_INIT_VIDEO) < 0) {
-        log_error("SDL_Init video failed");
+    // تهيئة الفيديو وعصا التحكم معاً منذ البداية؛ بعض منافذ SDL لا تلتقط
+    // أجهزة التحكم إذا بدأ نظام GameController بعد إنشاء نظام الفيديو.
+    SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER) < 0) {
+        log_error("SDL_Init video/joystick/gamecontroller failed");
         return -1;
     }
 
-    // فعّل أحداث أيدي التحكم وافتح أول يد متوافقة، بدلاً من الاكتفاء بتهيئة النظام.
     SDL_GameController* controller = nullptr;
-    if (SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) < 0) {
-        log_error("SDL gamecontroller unavailable");
-    } else {
-        SDL_GameControllerEventState(SDL_ENABLE);
-        for (int i = 0; i < SDL_NumJoysticks(); ++i) {
-            if (SDL_IsGameController(i)) {
-                controller = SDL_GameControllerOpen(i);
-                if (controller) break;
-            }
-        }
-        if (!controller) log_error("No SDL game controller detected at startup");
+    SDL_JoystickEventState(SDL_ENABLE);
+    SDL_GameControllerEventState(SDL_ENABLE);
+    const int joystick_count = SDL_NumJoysticks();
+    if (startup_log.is_open()) {
+        startup_log << "SDL joystick devices detected: " << joystick_count << std::endl;
+        startup_log.flush();
     }
+    for (int i = 0; i < joystick_count; ++i) {
+        if (SDL_IsGameController(i)) {
+            controller = SDL_GameControllerOpen(i);
+            if (controller) break;
+        }
+    }
+    if (!controller) log_error("No mapped SDL game controller detected at startup");
 
     SDL_Window* window = SDL_CreateWindow(
         APP_NAME_EN,
