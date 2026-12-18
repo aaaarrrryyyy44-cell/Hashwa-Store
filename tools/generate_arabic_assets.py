@@ -92,7 +92,7 @@ labels = {
     "settings_language":"لغة الواجهة: العربية", "settings_theme":"تغيير لون الواجهة",
     "settings_cover":"حجم أغلفة الألعاب",
     "settings_controls":"يمين ويسار: تغيير الحجم   مثلث: اللغة   مربع: اللون",
-    "downloads_title":"ملفات الحزم التي تم تنزيلها",
+    "downloads_title":"ملفات الحزم التي تم تنزيلها", "downloads_empty":"لا توجد حزم تم تنزيلها بعد",
     "downloads_path":"مسار الحفظ: /data/HashwaStore/downloads",
     "downloads_note":"يبدأ التثبيت عبر مثبت النظام وتظهر حالته في إشعارات البلايستيشن",
     "action_app":"تنزيل وتثبيت التطبيق", "action_base":"تنزيل وتثبيت اللعبة الأساسية",
