@@ -23,6 +23,10 @@ struct GameItem {
     std::string category;
     std::string version;
     std::string size;
+    std::string rating;
+    std::string players;
+    std::string age_rating;
+    std::string description;
     std::string cover_url;
     std::string bg_url;
     std::string base_pkg;
