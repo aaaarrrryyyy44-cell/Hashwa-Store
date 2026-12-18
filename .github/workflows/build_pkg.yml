@@ -12,7 +12,7 @@ jobs:
       - name: Setup OpenOrbis & Build PkgTool
         run: |
           sudo apt-get update -y
-          sudo apt-get install -y clang lld unzip curl python3 git dotnet-sdk-8.0 imagemagick
+          sudo apt-get install -y clang lld unzip curl python3 git dotnet-sdk-8.0 imagemagick fonts-noto-core python3-venv
           mkdir -p /opt/oo /tmp/pkg build/sce_sys build/sce_module build/assets
           cp server/games.json build/games.json
 
@@ -63,6 +63,9 @@ jobs:
               for result in pool.map(make_cover, games):
                   print(result)
           PY
+          python3 -m venv /tmp/arabic-env
+          /tmp/arabic-env/bin/pip install --disable-pip-version-check pillow arabic-reshaper python-bidi
+          /tmp/arabic-env/bin/python tools/generate_arabic_assets.py server/games.json build/assets
           test -s build/json.hpp
           EXPECTED_COVERS=$(python3 -c 'import json; print(len(json.load(open("server/games.json", encoding="utf-8"))["games"]))')
           ACTUAL_COVERS=$(find build/assets -maxdepth 1 -name '*.bmp' | wc -l)
