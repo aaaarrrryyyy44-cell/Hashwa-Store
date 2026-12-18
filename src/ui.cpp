@@ -1,6 +1,7 @@
 #include "ui.h"
 #include "config.h"
 #include <SDL2/SDL.h>
+#include <map>
 
 // تفعيل الشفافية (Alpha Blending) لتأثير الزجاج والتوهج (Glassmorphism & Neon Glow)
 static void EnableBlending(SDL_Renderer* renderer) {
@@ -80,69 +81,48 @@ void RenderTopBar(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& t
 }
 
 // رسم شبكة الألعاب الاحترافية ببطاقات زجاجية وتوهج نيون
-void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size) {
-    int card_w = 320;
-    int card_h = 460;
+void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games) {
+    int card_w = 320, card_h = 460;
     if (cover_size == COVER_SMALL) { card_w = 250; card_h = 360; }
     if (cover_size == COVER_LARGE) { card_w = 390; card_h = 550; }
-
-    int gap = 42;
-    int start_x = 120;
-    int start_y = 210;
-
-    SDL_Color cyan = {0, 242, 254, 255};
-    SDL_Color purple = {139, 92, 246, 255};
-
-    int total_cards = 4;
-    for (int i = 0; i < total_cards; i++) {
-        int x = start_x + i * (card_w + gap);
-        int y = start_y;
-        bool selected = (i == (ui.selected_game_idx % total_cards));
-
-        // رفع البطاقة المحددة قليلاً لأعلى (Hover Effect)
+    const int gap = 42, start_x = 120, start_y = 210, visible_cards = 4;
+    SDL_Color cyan = {0, 242, 254, 255}, purple = {139, 92, 246, 255};
+    static std::map<std::string, SDL_Texture*> cache;
+    static SDL_Renderer* cache_renderer = nullptr;
+    if (cache_renderer != renderer) {
+        for (auto& entry : cache) SDL_DestroyTexture(entry.second);
+        cache.clear(); cache_renderer = renderer;
+    }
+    int first = (ui.selected_game_idx / visible_cards) * visible_cards;
+    for (int slot = 0; slot < visible_cards; ++slot) {
+        int index = first + slot;
+        if (index >= (int)games.size()) break;
+        const GameItem& game = games[index];
+        int x = start_x + slot * (card_w + gap), y = start_y;
+        bool selected = index == ui.selected_game_idx;
         if (selected) y -= 14;
-
-        // جسم البطاقة الزجاجية (Glass Card)
-        DrawRect(renderer, x, y, card_w, card_h, {15, 21, 38, 195}, true);
-
-        // مساحة غلاف اللعبة؛ حمّل غلاف Apollo الحقيقي مرة واحدة من ملفات التطبيق.
-        SDL_Rect cover_rect = { x + 14, y + 14, card_w - 28, card_h - 125 };
-        DrawRect(renderer, cover_rect.x, cover_rect.y, cover_rect.w, cover_rect.h, {8, 12, 22, 240}, true);
-        static SDL_Texture* apollo_cover = nullptr;
-        static SDL_Renderer* cover_renderer = nullptr;
-        if (!apollo_cover || cover_renderer != renderer) {
-            if (apollo_cover) SDL_DestroyTexture(apollo_cover);
-            SDL_Surface* cover_surface = SDL_LoadBMP("/app0/assets/apollo.bmp");
-            if (cover_surface) {
-                apollo_cover = SDL_CreateTextureFromSurface(renderer, cover_surface);
-                SDL_FreeSurface(cover_surface);
-                cover_renderer = renderer;
+        DrawRect(renderer, x, y, card_w, card_h, {15, 21, 38, 230}, true);
+        SDL_Rect cover_rect = {x + 14, y + 14, card_w - 28, card_h - 125};
+        DrawRect(renderer, cover_rect.x, cover_rect.y, cover_rect.w, cover_rect.h, {8, 12, 22, 255}, true);
+        SDL_Texture* cover = nullptr;
+        auto it = cache.find(game.id);
+        if (it != cache.end()) cover = it->second;
+        else {
+            std::string path = std::string("/app0/assets/") + game.id + ".bmp";
+            SDL_Surface* surface = SDL_LoadBMP(path.c_str());
+            if (surface) {
+                cover = SDL_CreateTextureFromSurface(renderer, surface);
+                SDL_FreeSurface(surface);
+                if (cover) cache[game.id] = cover;
             }
         }
-        if (i == 0 && apollo_cover) {
-            SDL_RenderCopy(renderer, apollo_cover, nullptr, &cover_rect);
-        }
-
-        // شارة المنطقة (CUSA Badge) أعلى يمين الغلاف
-        DrawRect(renderer, x + card_w - 110, y + 26, 84, 28, {5, 8, 18, 220}, true);
-        DrawRect(renderer, x + card_w - 110, y + 26, 84, 28, {0, 242, 254, 150}, false);
-
-        // شارة التعريب (ORBIS Patch Badge) أسفل الغلاف
-        DrawRect(renderer, x + 22, y + card_h - 150, 120, 26, {139, 92, 246, 215}, true);
-
-        // خط فاصل أنيق قبل معلومات اللعبة
-        DrawRect(renderer, x + 18, y + card_h - 96, card_w - 36, 2, {255, 255, 255, 28}, true);
-
-        // شريط حالة التثبيت (أخضر للمثبتة / أزرق للمتاحة)
-        SDL_Color status_col = (i % 2 == 0) ? SDL_Color{16, 185, 129, 200} : SDL_Color{0, 114, 255, 200};
-        DrawRect(renderer, x + 18, y + card_h - 46, 110, 26, status_col, true);
-
-        // توهج النيون للبطاقة المحددة بيد التحكم
-        if (selected) {
-            DrawNeonGlow(renderer, x, y, card_w, card_h, cyan, purple);
-        } else {
-            DrawRect(renderer, x, y, card_w, card_h, {255, 255, 255, 32}, false);
-        }
+        if (cover) SDL_RenderCopy(renderer, cover, nullptr, &cover_rect);
+        DrawRect(renderer, x + 20, y + card_h - 96, card_w - 40, 2, {255, 255, 255, 45}, true);
+        DrawRect(renderer, x + 20, y + card_h - 70, card_w - 40, 12, {8, 12, 22, 255}, true);
+        DrawRect(renderer, x + 20, y + card_h - 70, game.base_pkg.empty() ? 20 : card_w - 40, 12,
+                 game.base_pkg.empty() ? SDL_Color{120,120,120,220} : SDL_Color{16,185,129,220}, true);
+        if (selected) DrawNeonGlow(renderer, x, y, card_w, card_h, cyan, purple);
+        else DrawRect(renderer, x, y, card_w, card_h, {255,255,255,32}, false);
     }
 }
 
@@ -177,13 +157,13 @@ void RenderFooterBar(SDL_Renderer* renderer) {
 }
 
 // دالة الرسم الرئيسية التي تُستدعى داخل حلقة main.cpp
-void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size) {
+void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games) {
     EnableBlending(renderer);
     RenderOrbisBackground(renderer);
     RenderTopBar(renderer, ui, theme);
 
     if (ui.current_tab == 0) {
-        RenderGamesGrid(renderer, ui, theme, cover_size);
+        RenderGamesGrid(renderer, ui, theme, cover_size, games);
     } else if (ui.current_tab == 1) {
         // شاشة التنزيلات بتصميم Glassmorphism
         DrawRect(renderer, 120, 200, SCREEN_WIDTH - 240, 150, {15, 21, 38, 200}, true);
