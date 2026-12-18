@@ -1,35 +1,36 @@
 {
-  "store_name": "Hashwa Store",
-  "categories": [
-    { "id": "all", "ar": "الكل", "en": "All" },
-    { "id": "action", "ar": "أكشن", "en": "Action" },
-    { "id": "adventure", "ar": "مغامرات", "en": "Adventure" },
-    { "id": "sports", "ar": "رياضة", "en": "Sports" },
-    { "id": "horror", "ar": "رعب", "en": "Horror" },
-    { "id": "exclusives", "ar": "حصريات", "en": "Exclusives" }
-  ],
+  "store_name": "مكتبة حشوه",
+  "store_version": "1.0.0",
+  "last_updated": "2026-12-18",
   "games": [
     {
       "id": "CUSA00001",
-      "title_ar": "لعبة تجريبية - مغامرات",
-      "title_en": "Demo Game - Adventure",
-      "category": "adventure",
+      "title_ar": "مثال: لعبة مغامرات",
+      "title_en": "Example: Adventure Game",
+      "category": "أكشن ومغامرات",
+      "size": "15.4 GB",
+      "version": "1.02",
+      "cover_url": "https://raw.githubusercontent.com/aaaarrrryyyy44-cell/Hashwa-Store/main/server/covers/sample1.png",
+      "base_pkg_url": "https://example.com/path/to/base.pkg",
+      "update_pkg_url": "https://example.com/path/to/update_1.02.pkg",
+      "dlc_list": [
+        {
+          "name": "حزمة إضافات 1",
+          "url": "https://example.com/path/to/dlc1.pkg"
+        }
+      ]
+    },
+    {
+      "id": "CUSA00002",
+      "title_ar": "مثال: لعبة سيارات",
+      "title_en": "Example: Racing Game",
+      "category": "سباق",
+      "size": "8.2 GB",
       "version": "1.00",
-      "size": "1.2 GB",
-      "cover_url": "https://via.placeholder.com/300x400.png?text=Cover",
-      "bg_url": "https://via.placeholder.com/1920x1080.png?text=Background",
-      "downloads": {
-        "base_pkg": "https://example.com/game_base.pkg",
-        "update_pkg": "https://example.com/game_update.pkg",
-        "dlc_pkgs": [
-          {
-            "name_ar": "إضافة القصة",
-            "name_en": "Story DLC",
-            "size": "250 MB",
-            "url": "https://example.com/game_dlc1.pkg"
-          }
-        ]
-      }
+      "cover_url": "https://raw.githubusercontent.com/aaaarrrryyyy44-cell/Hashwa-Store/main/server/covers/sample2.png",
+      "base_pkg_url": "https://example.com/path/to/racing_base.pkg",
+      "update_pkg_url": "",
+      "dlc_list": []
     }
   ]
 }
