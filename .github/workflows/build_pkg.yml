@@ -16,27 +16,28 @@ jobs:
 
           curl -fL "https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz" -o /tmp/oo.tar.gz
           tar -xzf /tmp/oo.tar.gz -C /opt/oo
-          if [ -d "/opt/oo/OpenOrbis" ]; then mv /opt/oo/OpenOrbis/* /opt/oo/; fi
-          if [ -d "/opt/oo/toolchain" ]; then mv /opt/oo/toolchain/* /opt/oo/; fi
-          ls -la /opt/oo
 
           git clone --depth 1 https://github.com/maxton/LibOrbisPkg.git /tmp/liborbispkg
           dotnet publish /tmp/liborbispkg/PkgTool.Core/PkgTool.Core.csproj -c Release -r linux-x64 --self-contained false -o /tmp/pkg
 
       - name: Compile EBOOT
-        env:
-          OO_PS4_TOOLCHAIN: /opt/oo
         run: |
+          CRT_PATH=$(find /opt/oo -name "crt1.o" | head -n 1)
+          OO_DIR=$(dirname "$(dirname "$CRT_PATH")")
+          echo "Found OpenOrbis at: $OO_DIR"
+
           clang++ --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables \
-            -I"$OO_PS4_TOOLCHAIN/include" \
-            -I"$OO_PS4_TOOLCHAIN/include/c++/v1" \
-            -L"$OO_PS4_TOOLCHAIN/lib" \
-            -Wl,-T"$OO_PS4_TOOLCHAIN/link.x" \
+            -I"$OO_DIR/include" \
+            -I"$OO_DIR/include/c++/v1" \
+            -L"$OO_DIR/lib" \
+            -Wl,-T"$OO_DIR/link.x" \
             -Wl,--build-id=none \
-            "$OO_PS4_TOOLCHAIN/lib/crt1.o" \
+            "$OO_DIR/lib/crt1.o" \
             src/main.cpp src/ui.cpp -lkernel -lc -lc++ -o build/eboot.oelf
-          chmod +x "$OO_PS4_TOOLCHAIN/bin/linux/create-fself"
-          "$OO_PS4_TOOLCHAIN/bin/linux/create-fself" -in=build/eboot.oelf --out=build/eboot.bin --eboot=build/eboot.bin
+
+          FSELF_BIN=$(find /opt/oo -name "create-fself" | head -n 1)
+          chmod +x "$FSELF_BIN"
+          "$FSELF_BIN" -in=build/eboot.oelf --out=build/eboot.bin --eboot=build/eboot.bin
 
       - name: Make PKG
         run: |
