@@ -132,10 +132,10 @@ jobs:
             cd build
             PACKAGE_FILES="eboot.bin sce_sys/param.sfo sce_sys/icon0.png games.json sce_module/libc.prx sce_module/libSceFios2.prx"
             while IFS= read -r asset; do PACKAGE_FILES="$PACKAGE_FILES $asset"; done < <(find assets -maxdepth 1 -type f -name '*.bmp' | sort)
-            "$CREATE_GP4" -out app.gp4 --content-id=IV0000-HSHW00001_00-HASHWASTORE00001 --files "$PACKAGE_FILES"
+            "$CREATE_GP4" -out app.gp4 --content-id=IV0000-HSHW00002_00-HASHWASTORE00002 --files "$PACKAGE_FILES"
           )
           /tmp/pkg/PkgTool.Core pkg_build build/app.gp4 .
-          mv IV0000-HSHW00001_00-HASHWASTORE00001.pkg Hashwa-Store.pkg
+          mv IV0000-HSHW00002_00-HASHWASTORE00002.pkg Hashwa-Store.pkg
 
       - uses: actions/upload-artifact@v4
         with:
