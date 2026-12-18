@@ -1,4 +1,5 @@
 #include <SDL2/SDL.h>
+#include <algorithm>
 #include <orbis/libkernel.h>
 #include <orbis/Net.h>
 #include <orbis/Http.h>
