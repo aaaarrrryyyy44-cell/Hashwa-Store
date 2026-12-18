@@ -1,17 +1,41 @@
 {
   "store_name": "مكتبة حشوه",
-  "store_version": "1.0.0",
+  "store_version": "1.0.1",
   "last_updated": "2026-12-18",
   "games": [
     {
       "id": "APOL00004",
       "title_ar": "أداة إدارة التخزينات (Apollo Save Tool)",
-      "title_en": "Apollo Save Tool (Homebrew)",
+      "title_en": "Apollo Save Tool",
       "category": "أدوات وتطبيقات",
-      "size": "15.0 MB",
-      "version": "1.5.2",
-      "cover_url": "https://raw.githubusercontent.com/bucanero/apollo-ps4/main/data/icon0.png",
-      "base_pkg_url": "https://github.com/bucanero/apollo-ps4/releases/download/v1.5.2/apollo-ps4.pkg",
+      "size": "21.8 MB",
+      "version": "2.4.0",
+      "cover_url": "https://store.brewology.com/v2/shots/ps4/380/icon-ddbd9b0b9724.png",
+      "base_pkg_url": "https://store.brewology.com/dl/5906/IV0000-APOL00004_00-APOLLO0000000PS4.pkg",
+      "update_pkg_url": "",
+      "dlc_list": []
+    },
+    {
+      "id": "SFTP00001",
+      "title_ar": "أداة نقل الملفات عبر FTP (SimpleFTP)",
+      "title_en": "SimpleFTP",
+      "category": "أدوات وتطبيقات",
+      "size": "6.3 MB",
+      "version": "1.0",
+      "cover_url": "https://store.brewology.com/v2/shots/ps4/5151/icon-45a1dd8f814d.png",
+      "base_pkg_url": "https://store.brewology.com/dl/16566/SFTP.SimpleFTP.pkg",
+      "update_pkg_url": "",
+      "dlc_list": []
+    },
+    {
+      "id": "OFTP00000",
+      "title_ar": "خادم نقل الملفات بالخلفية (OrbisFTP)",
+      "title_en": "OrbisFTP",
+      "category": "أدوات وتطبيقات",
+      "size": "8.6 MB",
+      "version": "1.0",
+      "cover_url": "https://store.brewology.com/v2/shots/ps4/424/icon-6fa744d98601.png",
+      "base_pkg_url": "https://store.brewology.com/dl/6321/IV0000-OFTP00000_00-FTPINSTALLR00000.pkg",
       "update_pkg_url": "",
       "dlc_list": []
     }
