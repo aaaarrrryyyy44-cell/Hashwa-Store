@@ -248,7 +248,7 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
         }
         if (cover) DrawCoverFit(renderer, cover, cover_rect);
         const int info_x = x + 174;
-        if (lang == LANG_AR) DrawArabicAsset(renderer, game.id + "_title", info_x, y + 28, card_w - 186, 72);
+        if (lang == LANG_AR) DrawArabicAsset(renderer, game.id + "_cardtitle", info_x, y + 24, card_w - 186, 100);
         else DrawText(renderer, info_x, y + 34, game.title_en.substr(0, 18), 2, {245,248,255,255});
         DrawText(renderer, info_x, y + 118, game.size.substr(0, 12), 2, {150,190,220,255});
         DrawText(renderer, info_x, y + 150, "V" + game.version.substr(0, 10), 2, {150,190,220,255});
