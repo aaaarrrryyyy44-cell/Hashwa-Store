@@ -13,8 +13,8 @@ jobs:
         run: |
           sudo apt-get update -y
           sudo apt-get install -y clang lld unzip curl python3 git dotnet-sdk-8.0 imagemagick
-          mkdir -p /opt/oo /tmp/pkg build/sce_sys build/sce_module build/assets build/server
-          cp server/games.json build/server/games.json
+          mkdir -p /opt/oo /tmp/pkg build/sce_sys build/sce_module build/assets
+          cp server/games.json build/games.json
 
           # Bundle the runtime PRX modules used by the official OpenOrbis samples.
           # Pin the source revision so builds remain reproducible.
@@ -117,7 +117,7 @@ jobs:
           test -n "$CREATE_GP4" || { echo "OpenOrbis create-gp4 tool not found"; exit 1; }
           (
             cd build
-            "$CREATE_GP4" -out app.gp4 --content-id=IV0000-HSHW00001_00-HASHWASTORE00001 --files "eboot.bin sce_sys/param.sfo sce_sys/icon0.png server/games.json sce_module/libc.prx sce_module/libSceFios2.prx assets/APOL00004.bmp assets/SFTP00001.bmp assets/OFTP00000.bmp assets/PLTB00000.bmp assets/PLFN00000.bmp assets/SFIN00000.bmp assets/FPKP00001.bmp assets/BTAD00001.bmp assets/PS4WEBAUDIO.bmp assets/RPIN00001.bmp"
+            "$CREATE_GP4" -out app.gp4 --content-id=IV0000-HSHW00001_00-HASHWASTORE00001 --files "eboot.bin sce_sys/param.sfo sce_sys/icon0.png games.json sce_module/libc.prx sce_module/libSceFios2.prx assets/APOL00004.bmp assets/SFTP00001.bmp assets/OFTP00000.bmp assets/PLTB00000.bmp assets/PLFN00000.bmp assets/SFIN00000.bmp assets/FPKP00001.bmp assets/BTAD00001.bmp assets/PS4WEBAUDIO.bmp assets/RPIN00001.bmp"
           )
           /tmp/pkg/PkgTool.Core pkg_build build/app.gp4 .
           mv IV0000-HSHW00001_00-HASHWASTORE00001.pkg Hashwa-Store.pkg
