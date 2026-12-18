@@ -91,6 +91,16 @@ static char SearchKeyValue(int index) {
     return 0;
 }
 
+static std::string SafeFileToken(const std::string& value) {
+    std::string token;
+    token.reserve(value.size());
+    for (unsigned char ch : value) {
+        if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
+            (ch >= '0' && ch <= '9') || ch == '_' || ch == '-') token.push_back(static_cast<char>(ch));
+    }
+    return token;
+}
+
 static int ModalOptionCount(const std::vector<GameItem>& items, int selected_index) {
     if (items.empty() || selected_index < 0 || selected_index >= static_cast<int>(items.size())) return 1;
     const GameItem& item = items[selected_index];
@@ -167,7 +177,8 @@ static void ShutdownNetwork() {
 
 // لا نعتبر الطلب ناجحاً إلا بعد HTTP 200 وقراءة بيانات فعلية دون خطأ.
 static bool HttpDownloadFile(const std::string& url, const std::string& output_path, bool report_progress = false) {
-    if (g_http_template < 0) return false;
+    if (g_http_template < 0 ||
+        (url.compare(0, 7, "http://") != 0 && url.compare(0, 8, "https://") != 0)) return false;
 
     int connId = sceHttpCreateConnectionWithURL(g_http_template, url.c_str(), 1);
     if (connId < 0) return false;
@@ -812,9 +823,14 @@ int main(int argc, char* argv[]) {
                                 SetDownloadStatus("This package is not available");
                             } else {
                                 mkdir("/data/HashwaStore/downloads", 0777);
-                                const std::string filename = std::string("/data/HashwaStore/downloads/") +
-                                    selected.id + package_suffix;
-                                StartDownloadAndInstall(url, filename, selected.title_en);
+                                const std::string safe_id = SafeFileToken(selected.id);
+                                if (safe_id.empty()) {
+                                    SetDownloadStatus("Invalid package identifier");
+                                } else {
+                                    const std::string filename = std::string("/data/HashwaStore/downloads/") +
+                                        safe_id + package_suffix;
+                                    StartDownloadAndInstall(url, filename, selected.title_en);
+                                }
                             }
                         } else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0) {
                             ui.show_game_modal = true;
