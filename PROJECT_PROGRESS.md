@@ -30,10 +30,17 @@ Last updated: 2026-12-18
 7. Settings Save() writes under /data/HashwaStore but does not create the directory first.
 8. Confirm the PS4 13.50-compatible SDK/toolchain and all required Orbis APIs during build validation.
 
-## Next batch — Batch 2
-- Inspect and repair the build workflow and compile/link issues.
-- Trigger/verify GitHub Actions build if supported by the connected integration.
-- Do not claim a working PKG until the workflow succeeds and the artifact is verified.
+## Batch 2 progress — in progress
+- Inspected the failed GitHub Actions run: OpenOrbis setup and both C++ compile/link steps completed successfully.
+- Identified the exact failure: PkgTool.Core requires Microsoft.NETCore.App 3.0.0, but the runner has only .NET 8 and newer runtimes.
+- Updated .github/workflows/build_pkg.yml to publish LibOrbisPkg as a self-contained linux-x64 app and invoke its bundled executable instead of requiring the obsolete .NET Core 3.0 runtime.
+- Fix commit: ee2029d08163a6a7cc1044b2402e24e569925f35.
+- The PKG workflow has not yet been confirmed to run successfully after this change; no PKG artifact has been verified.
+
+## Next step — Batch 2 continuation
+- Confirm a new Build PS4 PKG Actions run starts for the fix commit.
+- Inspect the result and logs; fix any further PKG packaging issues.
+- Verify the uploaded artifact exists and is a real PKG before marking Batch 2 complete.
 
 ## Resume instruction
 Resume from “Next batch — Batch 2”. Preserve the requirements above and update this file after each completed batch.
