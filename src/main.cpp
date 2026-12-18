@@ -350,6 +350,14 @@ int main(int argc, char* argv[]) {
                         else if (ui.current_tab == 0 && game_count > 0) ui.selected_game_idx = (ui.selected_game_idx + 1) % game_count;
                         else if (ui.current_tab == 2) settings.cover_size = (settings.cover_size == COVER_LARGE) ? COVER_SMALL : static_cast<CoverSize>(static_cast<int>(settings.cover_size) + 1);
                         break;
+                    case SDL_CONTROLLER_BUTTON_DPAD_DOWN:
+                        if (!ui.show_game_modal && ui.current_tab == 0 && game_count > 0)
+                            ui.selected_game_idx = (ui.selected_game_idx + 5) % game_count;
+                        break;
+                    case SDL_CONTROLLER_BUTTON_DPAD_UP:
+                        if (!ui.show_game_modal && ui.current_tab == 0 && game_count > 0)
+                            ui.selected_game_idx = (ui.selected_game_idx + game_count - (5 % game_count)) % game_count;
+                        break;
                     case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
                         if (ui.show_game_modal) ui.modal_option_idx = (ui.modal_option_idx + 1) % (2 + (games.empty() ? 1 : std::max(1, static_cast<int>(games[ui.selected_game_idx].dlcs.size()))));
                         else if (ui.current_tab == 0 && game_count > 0) ui.selected_game_idx = (ui.selected_game_idx + game_count - 1) % game_count;
