@@ -52,11 +52,10 @@ jobs:
                   ok = result.returncode == 0 and os.path.getsize(output) > 1000 if os.path.exists(output) else False
               if not ok:
                   subprocess.run(
-                      ["convert", "-size", "256x360", "gradient:#101a30-#273b65",
-                       "-gravity", "center", "-font", "DejaVu-Sans-Bold", "-pointsize", "24",
-                       "-fill", "white", "-annotate", "+0+0", game.get("title_en", game_id)[:18],
-                       "BMP3:" + output], check=True
+                      ["convert", "-size", "256x360", "gradient:#101a30-#273b65", "BMP3:" + output],
+                      check=True
                   )
+                  open("/tmp/" + game_id + ".cover_fallback", "w").close()
               return ("cover ready: " if ok else "cover fallback: ") + game_id
 
           with ThreadPoolExecutor(max_workers=12) as pool:
