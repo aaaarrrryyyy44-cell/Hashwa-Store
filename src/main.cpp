@@ -1,5 +1,6 @@
 #include <SDL2/SDL.h>
 #include <algorithm>
+#include <cmath>
 #include <orbis/libkernel.h>
 #include <orbis/Net.h>
 #include <orbis/Http.h>
@@ -20,9 +21,22 @@
 #include "settings.h"
 
 // تعريف الدالة الموجودة في ui.cpp
-void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games);
+void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games, const std::vector<GameItem>& apps);
 
 // اتصال شبكة موحد للمكتبة: تحميل وحدات النظام ثم تهيئة Net و HTTP مرة واحدة.
+static SDL_AudioDeviceID g_ui_audio = 0;
+static void PlayUiTone(int frequency = 720, int duration_ms = 38) {
+    if (!g_ui_audio) return;
+    const int sample_rate = 22050;
+    const int samples = sample_rate * duration_ms / 1000;
+    std::vector<Sint16> pcm(samples);
+    for (int i = 0; i < samples; ++i) {
+        const float envelope = 1.0f - (static_cast<float>(i) / samples);
+        pcm[i] = static_cast<Sint16>(std::sin(6.2831853f * frequency * i / sample_rate) * 5000.0f * envelope);
+    }
+    SDL_QueueAudio(g_ui_audio, pcm.data(), static_cast<Uint32>(pcm.size() * sizeof(Sint16)));
+}
+
 static int g_net_pool = -1;
 static int g_http_ctx = -1;
 static int g_http_template = -1;
@@ -132,7 +146,7 @@ int main(int argc, char* argv[]) {
         startup_log << "Network initialization: " << (network_ready ? "OK" : "FAILED") << std::endl;
         startup_log.flush();
     }
-    std::vector<GameItem> games;
+    std::vector<GameItem> games, apps;
     if (network_ready) {
         const bool catalog_reachable = HttpDownloadFile(
             URL_GAMES_JSON, "/data/HashwaStore/games.json"
@@ -155,6 +169,7 @@ int main(int argc, char* argv[]) {
                     for (const auto& item : catalog["games"]) {
                         GameItem game;
                         game.id = item.value("id", std::string());
+                        game.item_type = item.value("item_type", std::string("game"));
                         game.title_ar = item.value("title_ar", std::string());
                         game.title_en = item.value("title_en", std::string());
                         game.category = item.value("category", std::string());
@@ -178,11 +193,12 @@ int main(int argc, char* argv[]) {
                         game.bg_url = item.value("bg_url", std::string());
                         game.base_pkg = item.value("base_pkg_url", std::string());
                         game.update_pkg = item.value("update_pkg_url", std::string());
-                        games.push_back(game);
+                        if (game.item_type == "app") apps.push_back(game);
+                        else games.push_back(game);
                     }
                 }
                 if (startup_log.is_open()) {
-                    startup_log << "Catalog parsed from local cache: " << games.size() << " entries" << std::endl;
+                    startup_log << "Catalog parsed from local cache: " << games.size() << " games, " << apps.size() << " apps" << std::endl;
                     startup_log.flush();
                 }
             } catch (const std::exception& e) {
@@ -202,10 +218,18 @@ int main(int argc, char* argv[]) {
     // تهيئة الفيديو وعصا التحكم معاً منذ البداية؛ بعض منافذ SDL لا تلتقط
     // أجهزة التحكم إذا بدأ نظام GameController بعد إنشاء نظام الفيديو.
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER) < 0) {
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER) < 0) {
         log_error("SDL_Init video/joystick/gamecontroller failed");
         return -1;
     }
+
+    SDL_AudioSpec audio_spec = {};
+    audio_spec.freq = 22050;
+    audio_spec.format = AUDIO_S16SYS;
+    audio_spec.channels = 1;
+    audio_spec.samples = 512;
+    g_ui_audio = SDL_OpenAudioDevice(nullptr, 0, &audio_spec, nullptr, 0);
+    if (g_ui_audio) SDL_PauseAudioDevice(g_ui_audio, 0);
 
     SDL_GameController* controller = nullptr;
     SDL_JoystickEventState(SDL_ENABLE);
@@ -335,32 +359,34 @@ int main(int argc, char* argv[]) {
                 controller = nullptr;
             }
             if (event.type == SDL_CONTROLLERBUTTONDOWN) {
-                const int game_count = static_cast<int>(games.size());
+                PlayUiTone(760, 32);
+                const std::vector<GameItem>& active_items = (ui.current_tab == 1) ? apps : games;
+                const int game_count = static_cast<int>(active_items.size());
                 switch (event.cbutton.button) {
                     case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:
-                        ui.current_tab = (ui.current_tab > 0) ? ui.current_tab - 1 : 2;
+                        ui.current_tab = (ui.current_tab > 0) ? ui.current_tab - 1 : 3;
                         ui.show_game_modal = false;
                         break;
                     case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:
-                        ui.current_tab = (ui.current_tab < 2) ? ui.current_tab + 1 : 0;
+                        ui.current_tab = (ui.current_tab < 3) ? ui.current_tab + 1 : 0;
                         ui.show_game_modal = false;
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
-                        if (ui.show_game_modal) ui.modal_option_idx = (ui.modal_option_idx + 1) % (2 + (games.empty() ? 1 : std::max(1, static_cast<int>(games[ui.selected_game_idx].dlcs.size()))));
-                        else if (ui.current_tab == 0 && game_count > 0) ui.selected_game_idx = (ui.selected_game_idx + 1) % game_count;
-                        else if (ui.current_tab == 2) settings.cover_size = (settings.cover_size == COVER_LARGE) ? COVER_SMALL : static_cast<CoverSize>(static_cast<int>(settings.cover_size) + 1);
+                        if (ui.show_game_modal) ui.modal_option_idx = (ui.modal_option_idx + 1) % (2 + (games.empty() ? 1 : std::max(1, static_cast<int>(active_items[ui.selected_game_idx].dlcs.size()))));
+                        else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0) ui.selected_game_idx = (ui.selected_game_idx + 1) % game_count;
+                        else if (ui.current_tab == 3) settings.cover_size = (settings.cover_size == COVER_LARGE) ? COVER_SMALL : static_cast<CoverSize>(static_cast<int>(settings.cover_size) + 1);
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_DOWN:
-                        if (!ui.show_game_modal && ui.current_tab == 0 && game_count > 0)
+                        if (!ui.show_game_modal && (ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0)
                             ui.selected_game_idx = (ui.selected_game_idx + 5) % game_count;
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_UP:
-                        if (!ui.show_game_modal && ui.current_tab == 0 && game_count > 0)
+                        if (!ui.show_game_modal && (ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0)
                             ui.selected_game_idx = (ui.selected_game_idx + game_count - (5 % game_count)) % game_count;
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
                         if (ui.show_game_modal) ui.modal_option_idx = (ui.modal_option_idx + 1) % (2 + (games.empty() ? 1 : std::max(1, static_cast<int>(games[ui.selected_game_idx].dlcs.size()))));
-                        else if (ui.current_tab == 0 && game_count > 0) ui.selected_game_idx = (ui.selected_game_idx + game_count - 1) % game_count;
+                        else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0) ui.selected_game_idx = (ui.selected_game_idx + game_count - 1) % game_count;
                         else if (ui.current_tab == 2) settings.cover_size = (settings.cover_size == COVER_SMALL) ? COVER_LARGE : static_cast<CoverSize>(static_cast<int>(settings.cover_size) - 1);
                         break;
                     case SDL_CONTROLLER_BUTTON_A:
@@ -423,8 +449,10 @@ int main(int argc, char* argv[]) {
         SDL_RenderClear(renderer);
 
         // رسم الواجهة الرسومية كاملة (الشريط العلوي + بطاقات الألعاب + القوائم)
-        if (!games.empty() && ui.selected_game_idx >= static_cast<int>(games.size())) ui.selected_game_idx = 0;
-        RenderStoreUI(renderer, ui, active_theme, settings.cover_size, games);
+        const std::vector<GameItem>& active_items = (ui.current_tab == 1) ? apps : games;
+        if (!active_items.empty() && ui.selected_game_idx >= static_cast<int>(active_items.size())) ui.selected_game_idx = 0;
+        if (active_items.empty()) ui.selected_game_idx = 0;
+        RenderStoreUI(renderer, ui, active_theme, settings.cover_size, games, apps);
 
         // تحديث الشاشة
         SDL_RenderPresent(renderer);
@@ -433,6 +461,7 @@ int main(int argc, char* argv[]) {
     // تنظيف الموارد عند الإغلاق
     settings.Save();
     if (controller) SDL_GameControllerClose(controller);
+    if (g_ui_audio) { SDL_ClearQueuedAudio(g_ui_audio); SDL_CloseAudioDevice(g_ui_audio); g_ui_audio = 0; }
     if (native_pad >= 0) scePadClose(native_pad);
     if (user_service_ready) sceUserServiceTerminate();
     SDL_DestroyRenderer(renderer);
