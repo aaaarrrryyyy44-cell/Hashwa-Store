@@ -142,8 +142,10 @@ void RenderOrbisBackground(SDL_Renderer* renderer, const GameItem* selected_game
             if (backdrop) SDL_DestroyTexture(backdrop);
             backdrop = nullptr;
             cached_id = selected_game->id;
-            const std::string path = std::string("/app0/assets/") + selected_game->id + ".bmp";
-            SDL_Surface* surface = SDL_LoadBMP(path.c_str());
+            const std::string background_path = std::string("/app0/assets/BG_") + selected_game->id + ".bmp";
+            const std::string cover_path = std::string("/app0/assets/") + selected_game->id + ".bmp";
+            SDL_Surface* surface = SDL_LoadBMP(background_path.c_str());
+            if (!surface) surface = SDL_LoadBMP(cover_path.c_str());
             if (surface) {
                 backdrop = SDL_CreateTextureFromSurface(renderer, surface);
                 SDL_FreeSurface(surface);
