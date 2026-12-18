@@ -411,18 +411,23 @@ int main(int argc, char* argv[]) {
     // تهيئة الفيديو وعصا التحكم معاً منذ البداية؛ بعض منافذ SDL لا تلتقط
     // أجهزة التحكم إذا بدأ نظام GameController بعد إنشاء نظام الفيديو.
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER) < 0) {
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER) < 0) {
         log_error("SDL_Init video/joystick/gamecontroller failed");
         return -1;
     }
 
-    SDL_AudioSpec audio_spec = {};
-    audio_spec.freq = 22050;
-    audio_spec.format = AUDIO_S16SYS;
-    audio_spec.channels = 1;
-    audio_spec.samples = 512;
-    g_ui_audio = SDL_OpenAudioDevice(nullptr, 0, &audio_spec, nullptr, 0);
-    if (g_ui_audio) SDL_PauseAudioDevice(g_ui_audio, 0);
+    if (SDL_InitSubSystem(SDL_INIT_AUDIO) == 0) {
+        SDL_AudioSpec audio_spec = {};
+        audio_spec.freq = 22050;
+        audio_spec.format = AUDIO_S16SYS;
+        audio_spec.channels = 1;
+        audio_spec.samples = 512;
+        g_ui_audio = SDL_OpenAudioDevice(nullptr, 0, &audio_spec, nullptr, 0);
+        if (g_ui_audio) SDL_PauseAudioDevice(g_ui_audio, 0);
+        else log_error("SDL audio device unavailable; continuing without UI sounds");
+    } else {
+        log_error("SDL audio subsystem unavailable; continuing without UI sounds");
+    }
 
     SDL_GameController* controller = nullptr;
     SDL_JoystickEventState(SDL_ENABLE);
