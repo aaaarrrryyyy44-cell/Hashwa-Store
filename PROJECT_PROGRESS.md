@@ -88,3 +88,13 @@ Resume from “Next batch — Batch 2”. Preserve the requirements above and up
 - Audit found a package identity mismatch: param.sfo used TITLE_ID HSHW00002 and CONTENT_ID HSHW00002, while create-gp4 and the output filename still used HSHW00001.
 - Corrected both GP4 content-id and expected output filename to HSHW00002 so the package identity is consistent throughout the build.
 - Commit created for this correction; a fresh Actions build must complete successfully and its artifact must be checked before asking the user to install it.
+
+
+## Batch 4 — fixes from first PS4 device test (2026-12-18)
+- User confirmed the new PKG installs, but it appears beside the previous app because the new package identity is HSHW00002 while the old app is HSHW00001. This is expected for distinct TITLE_ID values; an update-compatible build must deliberately restore the old ID and matching CONTENT_ID after verifying the old package identity.
+- User reported three runtime/UI issues: controller input is not working, the visual design is not the requested design, and only four catalogue entries are visible.
+- Confirmed the four-item limit was hard-coded in src/ui.cpp (visible_cards = 4). Reworked the catalogue grid to show up to ten entries per page in two rows of five, with page selection based on selected_game_idx.
+- Changed SDL startup to initialize VIDEO, JOYSTICK, and GAMECONTROLLER together, enable joystick/controller events, and log the number of detected joystick devices. This is an initialization correction, not proof of controller operation; PS4 hardware input still requires on-console testing and may need native ScePad handling or a controller mapping.
+- Aligned APP_TITLE_ID in src/config.h with the currently packaged HSHW00002 identity.
+- Commits: ba75d9b (10-item grid), 76d1d65 (SDL input initialization), 1f7644a (title ID consistency).
+- Next: build and inspect a fresh artifact; then continue the controller investigation and visual redesign. Do not claim the controller is fixed until the user tests it on PS4. The current UI remains a basic SDL-rendered interface and is not yet the final requested professional design.
