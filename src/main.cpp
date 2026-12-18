@@ -135,6 +135,7 @@ static bool InitializeNetwork() {
     set_auto_redirect(g_http_template, 1);
     sceHttpSetConnectTimeOut(g_http_template, 20000000);
     sceHttpSetSendTimeOut(g_http_template, 30000000);
+    sceHttpSetRecvTimeOut(g_http_template, 30000000);
     return true;
 }
 
@@ -389,9 +390,34 @@ int main(int argc, char* argv[]) {
                 nlohmann::json pending_json;
                 pending_file >> pending_json;
                 catalog_valid = pending_json.is_object() &&
-                    pending_json.contains("games") && pending_json["games"].is_array();
+                    pending_json.contains("games") && pending_json["games"].is_array() &&
+                    !pending_json["games"].empty();
+                if (catalog_valid) {
+                    nlohmann::json compatible_items = nlohmann::json::array();
+                    for (const auto& item : pending_json["games"]) {
+                        if (!item.is_object()) continue;
+                        const std::string id = item.value("id", std::string());
+                        const std::string cover_url = item.value("cover_url", std::string());
+                        const std::string item_type = item.value("item_type", std::string("game"));
+                        if (id.empty() || item_type == "app" || cover_url.empty()) continue;
+                        struct stat cover_info = {};
+                        const std::string cover_path = std::string("/app0/assets/") + id + ".bmp";
+                        if (stat(cover_path.c_str(), &cover_info) == 0 && cover_info.st_size > 1000)
+                            compatible_items.push_back(item);
+                    }
+                    catalog_valid = !compatible_items.empty();
+                    if (catalog_valid) pending_json["games"] = compatible_items;
+                }
             } catch (...) { catalog_valid = false; }
-            if (catalog_valid) catalog_valid = (std::rename(pending_catalog.c_str(), "/data/HashwaStore/games.json") == 0);
+            if (catalog_valid) {
+                std::ofstream normalized(pending_catalog.c_str(), std::ios::trunc);
+                if (normalized.is_open()) {
+                    normalized << pending_json.dump(2);
+                    normalized.close();
+                    catalog_valid = normalized.good() &&
+                        (std::rename(pending_catalog.c_str(), "/data/HashwaStore/games.json") == 0);
+                } else catalog_valid = false;
+            }
             if (!catalog_valid) remove(pending_catalog.c_str());
         }
         if (startup_log.is_open()) {
