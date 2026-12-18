@@ -12,8 +12,10 @@ os.makedirs(output_dir, exist_ok=True)
 with open(source_path, encoding="utf-8") as stream:
     catalogue = json.load(stream)
 font_candidates = (
-    glob.glob("/usr/share/fonts/**/*NotoNaskhArabic-Regular.ttf", recursive=True)
+    glob.glob("/usr/share/fonts/**/*NotoSansArabic-Bold.ttf", recursive=True)
+    + glob.glob("/usr/share/fonts/**/*NotoSansArabic-SemiBold.ttf", recursive=True)
     + glob.glob("/usr/share/fonts/**/*NotoSansArabic-Regular.ttf", recursive=True)
+    + glob.glob("/usr/share/fonts/**/*NotoNaskhArabic-Regular.ttf", recursive=True)
     + glob.glob("/usr/share/fonts/**/*DejaVuSans.ttf", recursive=True)
 )
 if not font_candidates:
