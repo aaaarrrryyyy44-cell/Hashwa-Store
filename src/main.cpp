@@ -4,6 +4,8 @@
 #include <orbis/Net.h>
 #include <orbis/Http.h>
 #include <orbis/Sysmodule.h>
+#include <orbis/Pad.h>
+#include <orbis/UserService.h>
 #include <iostream>
 #include <vector>
 #include <string>
@@ -221,6 +223,28 @@ int main(int argc, char* argv[]) {
     }
     if (!controller) log_error("No mapped SDL game controller detected at startup");
 
+    // استخدم واجهة ScePad الأصلية للبلايستيشن؛ SDL GameController وحده لا يضمن
+    // وصول أزرار DualShock 4 على منفذ OpenOrbis.
+    int native_pad = -1;
+    int native_user_id = -1;
+    bool user_service_ready = false;
+    if (scePadInit() >= 0) {
+        OrbisUserServiceInitializeParams user_params = {};
+        user_params.priority = ORBIS_KERNEL_PRIO_FIFO_LOWEST;
+        if (sceUserServiceInitialize(&user_params) >= 0) {
+            user_service_ready = true;
+            if (sceUserServiceGetInitialUser(&native_user_id) >= 0) {
+                native_pad = scePadOpen(native_user_id, ORBIS_PAD_PORT_TYPE_STANDARD, 0, NULL);
+            }
+        }
+    }
+    if (startup_log.is_open()) {
+        startup_log << "Native ScePad handle: " << native_pad
+                    << " user: " << native_user_id << std::endl;
+        startup_log.flush();
+    }
+    uint32_t previous_pad_buttons = 0;
+
     SDL_Window* window = SDL_CreateWindow(
         APP_NAME_EN,
         SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
@@ -261,6 +285,39 @@ int main(int argc, char* argv[]) {
     std::string download_status = "Ready";
     // 3. حلقة التشغيل الرئيسية واستقبال أوامر يد التحكم (DualShock / DualSense)
     while (running) {
+        // حوّل ضغطات ScePad الأصلية إلى أحداث SDL حتى تستخدمها أوامر الواجهة الحالية.
+        if (native_pad >= 0) {
+            OrbisPadData pad_data = {};
+            if (scePadReadState(native_pad, &pad_data) == 0) {
+                struct PadButtonMap { uint32_t mask; Uint8 sdl_button; };
+                const PadButtonMap mappings[] = {
+                    {ORBIS_PAD_BUTTON_CROSS, SDL_CONTROLLER_BUTTON_A},
+                    {ORBIS_PAD_BUTTON_CIRCLE, SDL_CONTROLLER_BUTTON_B},
+                    {ORBIS_PAD_BUTTON_SQUARE, SDL_CONTROLLER_BUTTON_X},
+                    {ORBIS_PAD_BUTTON_TRIANGLE, SDL_CONTROLLER_BUTTON_Y},
+                    {ORBIS_PAD_BUTTON_L1, SDL_CONTROLLER_BUTTON_LEFTSHOULDER},
+                    {ORBIS_PAD_BUTTON_R1, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER},
+                    {ORBIS_PAD_BUTTON_UP, SDL_CONTROLLER_BUTTON_DPAD_UP},
+                    {ORBIS_PAD_BUTTON_DOWN, SDL_CONTROLLER_BUTTON_DPAD_DOWN},
+                    {ORBIS_PAD_BUTTON_LEFT, SDL_CONTROLLER_BUTTON_DPAD_LEFT},
+                    {ORBIS_PAD_BUTTON_RIGHT, SDL_CONTROLLER_BUTTON_DPAD_RIGHT},
+                    {ORBIS_PAD_BUTTON_OPTIONS, SDL_CONTROLLER_BUTTON_START}
+                };
+                for (const auto& mapping : mappings) {
+                    const bool pressed = (pad_data.buttons & mapping.mask) != 0;
+                    const bool was_pressed = (previous_pad_buttons & mapping.mask) != 0;
+                    if (pressed && !was_pressed) {
+                        SDL_Event pad_event = {};
+                        pad_event.type = SDL_CONTROLLERBUTTONDOWN;
+                        pad_event.cbutton.which = 0;
+                        pad_event.cbutton.button = mapping.sdl_button;
+                        pad_event.cbutton.state = SDL_PRESSED;
+                        SDL_PushEvent(&pad_event);
+                    }
+                }
+                previous_pad_buttons = pad_data.buttons;
+            }
+        }
         StoreStrings strings = GetStrings(settings.current_lang);
         ThemeColor active_theme = settings.GetActiveTheme();
 
@@ -368,6 +425,8 @@ int main(int argc, char* argv[]) {
     // تنظيف الموارد عند الإغلاق
     settings.Save();
     if (controller) SDL_GameControllerClose(controller);
+    if (native_pad >= 0) scePadClose(native_pad);
+    if (user_service_ready) sceUserServiceTerminate();
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     SDL_Quit();
