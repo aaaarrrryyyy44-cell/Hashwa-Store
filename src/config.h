@@ -2,7 +2,7 @@
 #define CONFIG_H
 
 // معلومات التطبيق الأساسية
-#define APP_TITLE_ID    "HSHW00001"
+#define APP_TITLE_ID    "HSHW00002"
 #define APP_NAME_EN     "Hashwa Store"
 #define APP_NAME_AR     "مكتبة حشوه"
 #define APP_VERSION     "1.0.0"
