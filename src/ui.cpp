@@ -105,8 +105,23 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
         // جسم البطاقة الزجاجية (Glass Card)
         DrawRect(renderer, x, y, card_w, card_h, {15, 21, 38, 195}, true);
 
-        // مساحة غلاف اللعبة
-        DrawRect(renderer, x + 14, y + 14, card_w - 28, card_h - 125, {8, 12, 22, 240}, true);
+        // مساحة غلاف اللعبة؛ حمّل غلاف Apollo الحقيقي مرة واحدة من ملفات التطبيق.
+        SDL_Rect cover_rect = { x + 14, y + 14, card_w - 28, card_h - 125 };
+        DrawRect(renderer, cover_rect.x, cover_rect.y, cover_rect.w, cover_rect.h, {8, 12, 22, 240}, true);
+        static SDL_Texture* apollo_cover = nullptr;
+        static SDL_Renderer* cover_renderer = nullptr;
+        if (!apollo_cover || cover_renderer != renderer) {
+            if (apollo_cover) SDL_DestroyTexture(apollo_cover);
+            SDL_Surface* cover_surface = SDL_LoadBMP("/app0/assets/apollo.bmp");
+            if (cover_surface) {
+                apollo_cover = SDL_CreateTextureFromSurface(renderer, cover_surface);
+                SDL_FreeSurface(cover_surface);
+                cover_renderer = renderer;
+            }
+        }
+        if (i == 0 && apollo_cover) {
+            SDL_RenderCopy(renderer, apollo_cover, nullptr, &cover_rect);
+        }
 
         // شارة المنطقة (CUSA Badge) أعلى يمين الغلاف
         DrawRect(renderer, x + card_w - 110, y + 26, 84, 28, {5, 8, 18, 220}, true);
