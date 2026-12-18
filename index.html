@@ -3,151 +3,699 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>مكتبة حشوه - معاينة الواجهة</title>
+  <title>مكتبة حشوه | PS4 Orbis Edition</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
   <style>
     :root {
-      --accent: #0070d1;
-      --bg-dark: #0c101a;
-      --card-bg: #161c2a;
-      --card-w: 220px;
-      --card-h: 310px;
+      --bg-void: #04060c;
+      --glass-bg: rgba(15, 21, 38, 0.62);
+      --glass-border: rgba(255, 255, 255, 0.1);
+      --ps-blue: #0072ff;
+      --ps-cyan: #00f2fe;
+      --orbis-purple: #8b5cf6;
+      --text-main: #f8fafc;
+      --text-dim: #94a3b8;
+      --neon-shadow: 0 0 25px rgba(0, 114, 255, 0.45), 0 0 50px rgba(139, 92, 246, 0.25);
     }
-    * { box-sizing: border-box; font-family: Tahoma, Arial, sans-serif; }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Cairo', sans-serif;
+    }
+
     body {
-      margin: 0; background: var(--bg-dark); color: #fff;
-      min-height: 100vh; display: flex; flex-direction: column;
+      background-color: var(--bg-void);
+      color: var(--text-main);
+      min-height: 100vh;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(circle at 12% 18%, rgba(0, 114, 255, 0.22) 0%, transparent 42%),
+        radial-gradient(circle at 88% 12%, rgba(139, 92, 246, 0.22) 0%, transparent 45%),
+        radial-gradient(circle at 50% 95%, rgba(0, 242, 254, 0.12) 0%, transparent 50%);
     }
-    header {
-      background: var(--card-bg); border-bottom: 4px solid var(--accent);
-      padding: 16px 24px; display: flex; flex-wrap: wrap;
-      align-items: center; justify-content: space-between; gap: 12px;
+
+    /* الهيدر الزجاجي العلوي */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(6, 9, 19, 0.78);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--glass-border);
+      padding: 14px 5%;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
     }
-    .logo { font-size: 22px; font-weight: bold; }
-    .tabs { display: flex; gap: 10px; }
-    .tab {
-      background: var(--bg-dark); color: #fff; border: 2px solid transparent;
-      padding: 10px 20px; border-radius: 8px; cursor: pointer; font-size: 15px;
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
     }
-    .tab.active { background: var(--accent); border-color: #fff; font-weight: bold; }
-    main { padding: 24px; flex: 1; }
-    .games-row {
-      display: flex; gap: 20px; overflow-x: auto; padding: 12px 4px;
+
+    .ps-badge {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--ps-blue), var(--orbis-purple));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--neon-shadow);
+      flex-shrink: 0;
     }
+
+    .ps-badge svg {
+      width: 28px;
+      height: 28px;
+      fill: #fff;
+    }
+
+    .brand-title h1 {
+      font-size: 1.35rem;
+      font-weight: 900;
+      background: linear-gradient(90deg, #fff, var(--ps-cyan), #c4b5fd);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      line-height: 1.2;
+    }
+
+    .brand-title span {
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      letter-spacing: 0.5px;
+    }
+
+    /* شريط البحث المتطور */
+    .search-box {
+      position: relative;
+      flex: 1;
+      max-width: 440px;
+      min-width: 240px;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 11px 44px 11px 16px;
+      border-radius: 14px;
+      border: 1px solid var(--glass-border);
+      background: rgba(255, 255, 255, 0.05);
+      color: #fff;
+      font-size: 0.92rem;
+      outline: none;
+      transition: 0.3s;
+    }
+
+    .search-box input:focus {
+      border-color: var(--ps-cyan);
+      box-shadow: 0 0 18px rgba(0, 242, 254, 0.25);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .search-box svg {
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 18px;
+      height: 18px;
+      stroke: var(--ps-cyan);
+    }
+
+    /* القسم الترحيبي */
+    .hero {
+      margin: 24px 5% 18px;
+      padding: 26px 30px;
+      border-radius: 22px;
+      background: linear-gradient(125deg, rgba(0, 114, 255, 0.18), rgba(139, 92, 246, 0.16), rgba(10, 14, 26, 0.85));
+      border: 1px solid rgba(0, 242, 254, 0.2);
+      backdrop-filter: blur(16px);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      top: -50%;
+      left: -10%;
+      width: 300px;
+      height: 300px;
+      background: radial-gradient(circle, rgba(0, 242, 254, 0.18), transparent 70%);
+      pointer-events: none;
+    }
+
+    .hero-text h2 {
+      font-size: 1.55rem;
+      font-weight: 900;
+      margin-bottom: 6px;
+    }
+
+    .hero-text p {
+      color: var(--text-dim);
+      font-size: 0.92rem;
+    }
+
+    .hero-stats {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid var(--glass-border);
+      padding: 8px 16px;
+      border-radius: 12px;
+      font-size: 0.82rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot-live {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 10px #10b981;
+    }
+
+    /* شريط الأقسام السبعة */
+    .categories {
+      display: flex;
+      gap: 10px;
+      padding: 8px 5% 20px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .categories::-webkit-scrollbar { display: none; }
+
+    .cat-btn {
+      white-space: nowrap;
+      padding: 10px 20px;
+      border-radius: 14px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      color: var(--text-dim);
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.28s ease;
+    }
+
+    .cat-btn:hover {
+      border-color: rgba(0, 242, 254, 0.4);
+      color: #fff;
+      transform: translateY(-2px);
+    }
+
+    .cat-btn.active {
+      background: linear-gradient(135deg, var(--ps-blue), var(--orbis-purple));
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.35);
+      box-shadow: var(--neon-shadow);
+    }
+
+    /* شبكة الألعاب Grid */
+    .games-grid {
+      padding: 6px 5% 60px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 24px;
+    }
+
     .game-card {
-      min-width: var(--card-w); height: var(--card-h);
-      background: var(--card-bg); border-radius: 12px; padding: 12px;
-      border: 3px solid transparent; display: flex; flex-direction: column;
-      justify-content: space-between; cursor: pointer; transition: 0.2s;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+      overflow: hidden;
+      cursor: pointer;
+      position: relative;
+      transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      backdrop-filter: blur(14px);
+      display: flex;
+      flex-direction: column;
     }
-    .game-card.selected {
-      border-color: #fff; box-shadow: 0 0 18px var(--accent); transform: scale(1.03);
+
+    .game-card:hover {
+      transform: translateY(-8px) scale(1.02);
+      border-color: var(--ps-cyan);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.75), 0 0 25px rgba(0, 242, 254, 0.35);
     }
-    .cover {
-      flex: 1; background: var(--bg-dark); border-radius: 8px;
-      display: flex; align-items: center; justify-content: center;
-      overflow: hidden; margin-bottom: 10px;
+
+    .cover-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      background: #0a0f1d;
+      overflow: hidden;
     }
-    .cover img { width: 100%; height: 100%; object-fit: cover; }
-    .title { font-size: 15px; font-weight: bold; margin-bottom: 4px; }
-    .meta { font-size: 12px; color: #aaa; }
-    .panel { display: none; max-width: 700px; }
-    .panel.active { display: block; }
-    .box {
-      background: var(--card-bg); padding: 18px; border-radius: 10px;
-      margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center;
+
+    .cover-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.5s ease;
     }
-    .progress { height: 16px; background: var(--bg-dark); border-radius: 8px; overflow: hidden; margin-top: 10px; }
-    .progress-bar { width: 65%; height: 100%; background: var(--accent); }
-    button.action {
-      background: var(--accent); color: #fff; border: none;
-      padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: bold;
+
+    .game-card:hover .cover-wrap img {
+      transform: scale(1.08);
+    }
+
+    .badge-top-right {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      background: rgba(5, 8, 18, 0.82);
+      border: 1px solid rgba(0, 242, 254, 0.45);
+      color: var(--ps-cyan);
+      backdrop-filter: blur(8px);
+    }
+
+    .fav-btn {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(5, 8, 18, 0.75);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: 0.25s;
+      z-index: 5;
+    }
+
+    .fav-btn.liked {
+      background: rgba(239, 68, 68, 0.25);
+      border-color: #ef4444;
+      color: #ef4444;
+      box-shadow: 0 0 14px rgba(239, 68, 68, 0.5);
+    }
+
+    .orbis-tag {
+      position: absolute;
+      bottom: 10px;
+      right: 12px;
+      background: linear-gradient(90deg, var(--orbis-purple), var(--ps-blue));
+      padding: 3px 10px;
+      border-radius: 8px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      box-shadow: 0 4px 14px rgba(139, 92, 246, 0.5);
+    }
+
+    .card-body {
+      padding: 15px 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+      justify-content: space-between;
+    }
+
+    .game-title {
+      font-size: 1.02rem;
+      font-weight: 800;
+      line-height: 1.35;
+    }
+
+    .card-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      padding-top: 10px;
+    }
+
+    .status-pill {
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.72rem;
+    }
+
+    .status-installed {
+      background: rgba(16, 185, 129, 0.16);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+
+    .status-available {
+      background: rgba(0, 114, 255, 0.18);
+      color: #60a5fa;
+      border: 1px solid rgba(0, 114, 255, 0.35);
+    }
+
+    /* صفحة تفاصيل اللعبة السينمائية (Modal) */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(3, 5, 12, 0.88);
+      backdrop-filter: blur(22px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      animation: fadeIn 0.3s ease;
+    }
+
+    .modal-overlay.open {
+      display: flex;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.97); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .cinematic-box {
+      width: 100%;
+      max-width: 960px;
+      max-height: 90vh;
+      overflow-y: auto;
+      border-radius: 26px;
+      background: #090d1a;
+      border: 1px solid rgba(0, 242, 254, 0.3);
+      box-shadow: 0 25px 70px rgba(0, 0, 0, 0.9), var(--neon-shadow);
+      position: relative;
+    }
+
+    .cinematic-backdrop {
+      position: absolute;
+      inset: 0;
+      height: 280px;
+      background-size: cover;
+      background-position: center;
+      opacity: 0.28;
+      mask-image: linear-gradient(to bottom, #000 30%, transparent 100%);
+      -webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent 100%);
+      pointer-events: none;
+    }
+
+    .close-modal {
+      position: absolute;
+      top: 18px;
+      left: 18px;
+      z-index: 10;
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      border: 1px solid var(--glass-border);
+      background: rgba(0, 0, 0, 0.65);
+      color: #fff;
+      font-size: 1.2rem;
+      cursor: pointer;
+    }
+
+    .modal-content {
+      position: relative;
+      z-index: 2;
+      padding: 32px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 28px;
+    }
+
+    .modal-cover {
+      width: 230px;
+      border-radius: 18px;
+      border: 2px solid rgba(0, 242, 254, 0.45);
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.8);
+      aspect-ratio: 3 / 4;
+      object-fit: cover;
+    }
+
+    .modal-info {
+      flex: 1;
+      min-width: 260px;
+    }
+
+    .modal-info h2 {
+      font-size: 1.8rem;
+      font-weight: 900;
+      margin-bottom: 4px;
+    }
+
+    .modal-info .en-sub {
+      color: var(--ps-cyan);
+      font-size: 0.95rem;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+
+    .modal-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .m-tag {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--glass-border);
+      padding: 6px 14px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+    }
+
+    .modal-desc {
+      color: var(--text-dim);
+      line-height: 1.75;
+      font-size: 0.94rem;
+      margin-bottom: 22px;
+    }
+
+    .files-section h3 {
+      font-size: 1.05rem;
+      margin-bottom: 12px;
+      color: #e2e8f0;
+    }
+
+    .file-row {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
+      padding: 12px 16px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .dl-btn {
+      background: linear-gradient(135deg, var(--ps-blue), var(--orbis-purple));
+      color: #fff;
+      text-decoration: none;
+      padding: 8px 18px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 800;
+      box-shadow: 0 4px 16px rgba(0, 114, 255, 0.4);
+      transition: 0.25s;
+    }
+
+    .dl-btn:hover {
+      filter: brightness(1.15);
+      transform: translateY(-2px);
+    }
+
+    /* تذييل أزرار التحكم بأسلوب PS4 */
+    .ps-footer {
+      position: fixed;
+      bottom: 0;
+      inset-inline: 0;
+      background: rgba(5, 8, 18, 0.88);
+      backdrop-filter: blur(16px);
+      border-top: 1px solid var(--glass-border);
+      padding: 10px 5%;
+      display: flex;
+      justify-content: center;
+      gap: 24px;
+      font-size: 0.82rem;
+      color: var(--text-dim);
+      z-index: 40;
+    }
+
+    .ps-key {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .key-icon {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.72rem;
+      font-weight: 900;
+      color: var(--ps-cyan);
     }
   </style>
 </head>
 <body>
-  <header>
-    <div class="logo">🎮 مكتبة حشوه <small style="font-size:12px;color:#aaa">v1.0.0</small></div>
-    <div class="tabs">
-      <button class="tab active" onclick="switchTab(0, this)">الألعاب</button>
-      <button class="tab" onclick="switchTab(1, this)">التنزيلات</button>
-      <button class="tab" onclick="switchTab(2, this)">الإعدادات</button>
-    </div>
-  </header>
 
-  <main>
-    <div id="tab-0" class="panel active" style="max-width:100%">
-      <div id="games-container" class="games-row">جاري تحميل الألعاب من games.json...</div>
-    </div>
-
-    <div id="tab-1" class="panel">
-      <div class="box" style="display:block">
-        <div><strong>أداة إدارة التخزينات (Apollo Save Tool)</strong> — 65%</div>
-        <div class="progress"><div class="progress-bar"></div></div>
+  <!-- الشريط العلوي -->
+  <nav class="navbar">
+    <div class="brand">
+      <div class="ps-badge">
+        <svg viewBox="0 0 24 24"><path d="M9.5 4.2v15.4l3.3 1.1V7.6c0-.7.3-1.1.8-.9.6.2.7.8.7 1.5v5.3c2.1 1 3.7 0 3.7-2.8 0-2.9-1-4.2-4-5.2-1.2-.4-3-.9-4.5-1.3zM2 16.5c-1.5.9-1 2.5 1.1 3.1 2.2.7 4.7.6 6.4-.1v-1.9l-4.5 1.5c-.8.2-1.6.1-1.9-.2-.3-.3 0-.8.8-1l5.6-1.9v-2L2 16.5zm19.9-1.1c-2.1-.7-4.6-.7-6.7 0l-1.4.5v2l3.9-1.3c.8-.3 1.6-.1 1.9.2.3.3 0 .8-.8 1l-5 1.7v2l6.9-2.4c1.6-.6 2.5-1.6 2.2-2.6-.1-.5-.5-.9-1-1.1z"/></svg>
+      </div>
+      <div class="brand-title">
+        <h1>مكتبة حشوه | Hashwa Store</h1>
+        <span>ORBIS ARABIC & PS4 MODDED HUB • v1.0.0</span>
       </div>
     </div>
 
-    <div id="tab-2" class="panel">
-      <div class="box">
-        <span>لون الواجهة (Themes)</span>
-        <button class="action" onclick="cycleTheme()">تغيير اللون</button>
-      </div>
-      <div class="box">
-        <span>حجم أغلفة الألعاب</span>
-        <button class="action" onclick="cycleSize()">تغيير الحجم</button>
-      </div>
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="ابحث عن لعبة، تعريب، أو رقم CUSA..." oninput="renderGames()">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
     </div>
-  </main>
+  </nav>
+
+  <!-- القسم الترحيبي -->
+  <section class="hero">
+    <div class="hero-text">
+      <h2>مرحباً بك في الجيل الجديد من مكتبة حشوه 🎮</h2>
+      <p>منصة ألعاب PlayStation 4 المعدّلة والتعريبات الاحترافية المستوحاة من هوية Orbis</p>
+    </div>
+    <div class="hero-stats">
+      <div class="stat-pill"><span class="dot-live"></span> السيرفر السحابي متصل</div>
+      <div class="stat-pill">الإصدار الرسمي: <strong>v1.0.0</strong></div>
+    </div>
+  </section>
+
+  <!-- الأقسام السبعة -->
+  <div class="categories" id="categoryBar">
+    <button class="cat-btn active" data-cat="all">جميع الألعاب</button>
+    <button class="cat-btn" data-cat="installed">الألعاب المثبتة</button>
+    <button class="cat-btn" data-cat="favorites">الألعاب المفضلة</button>
+    <button class="cat-btn" data-cat="arabic">الألعاب العربية</button>
+    <button class="cat-btn" data-cat="orbis">الألعاب المعرّبة</button>
+    <button class="cat-btn" data-cat="recent">الألعاب المضافة حديثاً</button>
+    <button class="cat-btn" data-cat="tools">أدوات وإضافات PS4</button>
+  </div>
+
+  <!-- شبكة البطاقات -->
+  <main class="games-grid" id="gamesGrid"></main>
+
+  <!-- نافذة تفاصيل اللعبة السينمائية -->
+  <div class="modal-overlay" id="gameModal" onclick="if(event.target===this) closeModal()">
+    <div class="cinematic-box">
+      <div class="cinematic-backdrop" id="modalBackdrop"></div>
+      <button class="close-modal" onclick="closeModal()">✕</button>
+      <div class="modal-content" id="modalContent"></div>
+    </div>
+  </div>
+
+  <!-- شريط أزرار بلاي ستيشن السفلي -->
+  <footer class="ps-footer">
+    <span class="ps-key"><span class="key-icon">✕</span> تفاصيل اللعبة</span>
+    <span class="ps-key"><span class="key-icon">◯</span> رجوع</span>
+    <span class="ps-key"><span class="key-icon">L1</span><span class="key-icon">R1</span> التنقل بين الأقسام</span>
+  </footer>
 
   <script>
-    const themes = [
-      { accent: '#0070d1', bg: '#0c101a', card: '#161c2a' },
-      { accent: '#dc2626', bg: '#140c0e', card: '#241418' },
-      { accent: '#9333ea', bg: '#120c1c', card: '#1e162e' },
-      { accent: '#10b981', bg: '#0a1612', card: '#12241e' },
-      { accent: '#eab308', bg: '#14120c', card: '#242014' }
-    ];
-    let tIdx = 0, sIdx = 1;
-    const sizes = [['170px','240px'], ['220px','310px'], ['270px','370px']];
-
-    function switchTab(idx, btn) {
-      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
-      btn.classList.add('active');
-      document.getElementById('tab-' + idx).classList.add('active');
-    }
-    function cycleTheme() {
-      tIdx = (tIdx + 1) % themes.length;
-      document.documentElement.style.setProperty('--accent', themes[tIdx].accent);
-      document.documentElement.style.setProperty('--bg-dark', themes[tIdx].bg);
-      document.documentElement.style.setProperty('--card-bg', themes[tIdx].card);
-    }
-    function cycleSize() {
-      sIdx = (sIdx + 1) % sizes.length;
-      document.documentElement.style.setProperty('--card-w', sizes[sIdx][0]);
-      document.documentElement.style.setProperty('--card-h', sizes[sIdx][1]);
-    }
-
-    fetch('server/games.json')
-      .then(r => r.json())
-      .then(data => {
-        const box = document.getElementById('games-container');
-        box.innerHTML = '';
-        data.games.forEach((g, i) => {
-          const card = document.createElement('div');
-          card.className = 'game-card' + (i === 0 ? ' selected' : '');
-          card.onclick = () => {
-            document.querySelectorAll('.game-card').forEach(c => c.classList.remove('selected'));
-            card.classList.add('selected');
-          };
-          card.innerHTML = `
-            <div class="cover"><img src="${g.cover_url}" onerror="this.style.display='none'"></div>
-            <div>
-              <div class="title">${g.title_ar}</div>
-              <div class="meta">${g.category} • ${g.size}</div>
-            </div>`;
-          box.appendChild(card);
-        });
-      });
-  </script>
-</body>
-</html>
+    // بيانات استعراضية فاخرة مدمجة مع القراءة الحية من server/games.json
+    const showcaseGames = [
+      {
+        id: "APOL00004",
+        title_ar: "أداة إدارة التخزينات (Apollo Save Tool)",
+        title_en: "Apollo Save Tool Homebrew",
+        region: "REGION FREE",
+        version: "v1.5.2",
+        size: "15.0 MB",
+        installed: true,
+        isArabic: false,
+        isOrbis: false,
+        isRecent: true,
+        isTool: true,
+        desc: "الأداة الأشهر لإدارة وفك تشفير وتعديل ملفات الحفظ (Saves) على جهاز PlayStation 4 مباشرة بدون الحاجة لكمبيوتر.",
+        cover_url: "https://raw.githubusercontent.com/bucanero/apollo-ps4/main/data/icon0.png",
+        base_pkg_url: "https://github.com/bucanero/apollo-ps4/releases/download/v1.5.2/apollo-ps4.pkg",
+        update_pkg_url: "",
+        arabization_url: ""
+      },
+      {
+        id: "CUSA07410",
+        title_ar: "إله الحرب: راغناروك (نسخة معرّبة)",
+        title_en: "God of War: Ragnarök — Orbis Arabic",
+        region: "EUR • CUSA07410",
+        version: "v5.05",
+        size: "84.2 GB",
+        installed: true,
+        isArabic: false,
+        isOrbis: true,
+        isRecent: true,
+        isTool: false,
+        desc: "ملحمة كريتوس وأتريوس في العوالم التسعة بتعريب احترافي كامل للقوائم والحوارات متوافق مع تحديث 5.05.",
+        cover_url: "https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=600&q=80",
+        base_pkg_url: "#",
+        update_pkg_url: "#",
+        arabization_url: "#"
+      },
+      {
+        id: "CUSA10249",
+        title_ar: "ريد ديد ريدمبشن 2 — تعريب Orbis",
+        title_en: "Red Dead Redemption 2 — Orbis Patch",
+        region: "USA • CUSA10249",
+        version: "v1.29",
+        size: "98.5 GB",
+        installed: false,
+        isArabic: false,
+        isOrbis: true,
+        isRecent: true,
+        isTool: false,
+        desc: "تجربة الغرب الأمريكي المفتوحة بالكامل مع حزمة التعريب الاحترافية المتوافقة مع آخر تحديث للعبة.",
+        cover_url: "https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&w=600&q=80",
+        base_pkg_url: "#",
+        update_pkg_url: "#",
+        arabization_url: "#"
+      },
+      {
+        id: "CUSA28561",
+        title_ar: "أساسنز كريد السراب (دبلجة عربية رسمية)",
+        title_en: "Assassin's Creed Mirage — Official Arabic",
+        region: "MENA • CUSA28561",
+        version: "v1.08",
+        size: "36.4 GB",
+        installed: true,
+        isArabic: true,
+        isOrbis: false,
+        isRecent: false,
+        isTool: false,
+        desc: "عش مغامرة باسم في بغداد الذهبية بدبلجة عربية رسمية كاملة ورسومات محسّنة على جهاز PS4.",
+        cover_url: "https://images.unsplash.com/photo-1538481199705-c710c4e965fc?auto=format&fit=crop&w=600&q=80",
+        base_pkg_url: "#",
+        update_pkg_url: "#",
+        
