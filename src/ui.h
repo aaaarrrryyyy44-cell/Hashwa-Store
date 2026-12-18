@@ -61,7 +61,8 @@ public:
     int modal_option_idx = 0;    // الخيار المحدد داخل نافذة اللعبة
     std::string search_query;    // نص البحث عن لعبة أو تطبيق أو رقم تعريف
     bool search_active = false;  // لوحة البحث الافتراضية
-    int search_key_idx = 0;      // موضع الاختيار في لوحة البحث
+    int search_key_idx = 0;
+    int settings_index = 0;      // موضع الاختيار في لوحة البحث
 
     void RenderHeader(SDL_Renderer* renderer, const StoreStrings& str, const ThemeColor& theme, Language lang, bool update_available);
     void RenderHorizontalGames(SDL_Renderer* renderer, const std::vector<GameItem>& games, CoverSize c_size, const ThemeColor& theme, Language lang);
