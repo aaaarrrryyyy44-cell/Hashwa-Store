@@ -15,6 +15,7 @@
 #include <cstring>
 #include <cstdio>
 #include <cstdlib>
+#include <pthread.h>
 #include <sys/stat.h>
 #include "json.hpp"
 #include "config.h"
@@ -231,6 +232,74 @@ bool InstallPkgOnPS4(const std::string& pkg_path, const std::string& display_nam
     return true;
 }
 
+
+struct DownloadTaskData {
+    std::string url;
+    std::string path;
+    std::string title;
+};
+static pthread_mutex_t g_download_mutex = PTHREAD_MUTEX_INITIALIZER;
+static bool g_download_active = false;
+static std::string g_download_status = "Ready";
+
+static void SetDownloadStatus(const std::string& status) {
+    pthread_mutex_lock(&g_download_mutex);
+    g_download_status = status;
+    pthread_mutex_unlock(&g_download_mutex);
+}
+
+static std::string GetDownloadStatus() {
+    pthread_mutex_lock(&g_download_mutex);
+    std::string status = g_download_status;
+    pthread_mutex_unlock(&g_download_mutex);
+    return status;
+}
+
+static void* DownloadInstallWorker(void* opaque) {
+    DownloadTaskData* task = static_cast<DownloadTaskData*>(opaque);
+    if (DownloadPkgFile(task->url, task->path)) {
+        std::string error;
+        if (InstallPkgOnPS4(task->path, task->title, error))
+            SetDownloadStatus("Installation started: " + task->title);
+        else
+            SetDownloadStatus("Downloaded, install not started: " + error);
+    } else {
+        SetDownloadStatus("Download failed - check internet");
+    }
+    pthread_mutex_lock(&g_download_mutex);
+    g_download_active = false;
+    pthread_mutex_unlock(&g_download_mutex);
+    delete task;
+    return nullptr;
+}
+
+static bool StartDownloadAndInstall(const std::string& url, const std::string& path, const std::string& title) {
+    pthread_mutex_lock(&g_download_mutex);
+    if (g_download_active) {
+        g_download_status = "A download is already running";
+        pthread_mutex_unlock(&g_download_mutex);
+        return false;
+    }
+    g_download_active = true;
+    g_download_status = "Downloading: " + title;
+    pthread_mutex_unlock(&g_download_mutex);
+
+    DownloadTaskData* task = new DownloadTaskData{url, path, title};
+    pthread_t thread;
+    const int rc = pthread_create(&thread, nullptr, DownloadInstallWorker, task);
+    if (rc != 0) {
+        delete task;
+        pthread_mutex_lock(&g_download_mutex);
+        g_download_active = false;
+        g_download_status = "Could not start download worker";
+        pthread_mutex_unlock(&g_download_mutex);
+        return false;
+    }
+    pthread_detach(thread);
+    return true;
+}
+
+
 int main(int argc, char* argv[]) {
     // سجل تشخيصي لمعرفة سبب توقف التطبيق على الجهاز الحقيقي.
     std::ofstream startup_log("/data/HashwaStore_startup.log", std::ios::app);
@@ -408,7 +477,6 @@ int main(int argc, char* argv[]) {
     SDL_Event event;
 
     // حالة عملية التنزيل الحالية؛ التنزيل يحفظ PKG ولا يدّعي تثبيته تلقائياً.
-    std::string download_status = "Ready";
     // 3. حلقة التشغيل الرئيسية واستقبال أوامر يد التحكم (DualShock / DualSense)
     while (running) {
         // حوّل ضغطات ScePad الأصلية إلى أحداث SDL حتى تستخدمها أوامر الواجهة الحالية.
@@ -518,26 +586,12 @@ int main(int argc, char* argv[]) {
                                 }
                             }
                             if (url.empty()) {
-                                download_status = "This package is not available";
+                                SetDownloadStatus("This package is not available");
                             } else {
                                 mkdir("/data/HashwaStore/downloads", 0777);
                                 const std::string filename = std::string("/data/HashwaStore/downloads/") +
                                     selected.id + package_suffix;
-                                download_status = "Downloading...";
-                                if (DownloadPkgFile(url, filename)) {
-                                    std::string install_error;
-                                    if (InstallPkgOnPS4(filename, selected.title_en, install_error)) {
-                                        download_status = "Installation started: " + selected.title_en;
-                                    } else {
-                                        download_status = "Downloaded, install not started: " + install_error;
-                                    }
-                                } else {
-                                    download_status = "Download failed - check internet";
-                                }
-                                if (startup_log.is_open()) {
-                                    startup_log << download_status << std::endl;
-                                    startup_log.flush();
-                                }
+                                StartDownloadAndInstall(url, filename, selected.title_en);
                             }
                         } else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0) {
                             ui.show_game_modal = true;
@@ -564,7 +618,7 @@ int main(int argc, char* argv[]) {
         const std::vector<GameItem>& active_items = (ui.current_tab == 1) ? apps : games;
         if (!active_items.empty() && ui.selected_game_idx >= static_cast<int>(active_items.size())) ui.selected_game_idx = 0;
         if (active_items.empty()) ui.selected_game_idx = 0;
-        RenderStoreUI(renderer, ui, active_theme, settings.cover_size, games, apps, settings.current_lang, download_status);
+        RenderStoreUI(renderer, ui, active_theme, settings.cover_size, games, apps, settings.current_lang, GetDownloadStatus());
 
         // تحديث الشاشة
         SDL_RenderPresent(renderer);
