@@ -226,7 +226,7 @@ static void RenderSearchPanel(SDL_Renderer* renderer, const StoreUI& ui, Languag
         DrawArabicAsset(renderer, "ui_search_title", x + 12, y + 4, 500, 40);
         DrawArabicAsset(renderer, "ui_search_hint", x + 540, y + 4, 420, 40);
     } else {
-        DrawText(renderer, x + 18, y + 17, "SEARCH / GAME TITLE / CUSA ID:", 2, {125,210,245,255});
+        DrawText(renderer, x + 18, y + 17, "SEARCH / TITLE / APP / ID:", 2, {125,210,245,255});
         DrawText(renderer, x + 590, y + 15, ui.search_query.empty() ? "PRESS OPTIONS TO SEARCH" : ui.search_query, 2, {255,255,255,255});
     }
     if (lang == LANG_AR && !ui.search_query.empty())
