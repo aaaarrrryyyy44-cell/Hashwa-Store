@@ -20,8 +20,12 @@ apps = [item for item in items if item.get("item_type") == "app"]
 games = [item for item in items if item.get("item_type") != "app"]
 if len(games) != 200:
     raise SystemExit(f"expected 200 games, found {len(games)}")
-if len(apps) != 10:
-    raise SystemExit(f"expected 10 apps, found {len(apps)}")
+# Apps are optional. Only include an app when its compatibility is explicitly
+# verified for the target PS4 firmware; an empty apps section is valid.
+for app in apps:
+    supported = app.get("supported_firmware", [])
+    if not isinstance(supported, list) or "13.50" not in supported:
+        raise SystemExit(f"app {app['id']} is not verified for PS4 firmware 13.50")
 
 required = ("title_ar", "title_en", "description", "version", "size",
             "rating", "players", "age_rating", "category")
@@ -36,4 +40,4 @@ for app in apps:
         if not value.startswith(("https://", "http://")):
             raise SystemExit(f"app {app['id']} has no valid {field}")
 
-print(f"Catalogue validation passed: {len(games)} games, {len(apps)} apps, {len(ids)} unique IDs")
+print(f"Catalogue validation passed: {len(games)} games, {len(apps)} verified apps, {len(ids)} unique IDs")
