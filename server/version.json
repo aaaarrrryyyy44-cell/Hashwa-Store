@@ -3,5 +3,5 @@
   "version_code": 2,
   "changelog_ar": "تحديث شامل: واجهة عربية، فصل الألعاب والتطبيقات، خلفيات سينمائية، أصوات تفاعلية، وتحسين التنزيل والتثبيت.",
   "changelog_en": "Major update: Arabic-first UI, separate games and apps, cinematic backgrounds, UI sounds, and improved download/install flow.",
-  "pkg_url": "https://github.com/aaaarrrryyyy44-cell/Hashwa-Store/actions"
+  "download_page": "https://github.com/aaaarrrryyyy44-cell/Hashwa-Store/actions"
 }
