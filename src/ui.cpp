@@ -96,9 +96,31 @@ static void DrawNeonGlow(SDL_Renderer* renderer, int x, int y, int w, int h, SDL
 }
 
 // رسم الخلفية الفضائية المتدرجة (Dark Mode Orbis Edition)
-void RenderOrbisBackground(SDL_Renderer* renderer) {
-    // خلفية داكنة عميقة (#04060c)
-    DrawRect(renderer, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, {4, 6, 12, 255}, true);
+void RenderOrbisBackground(SDL_Renderer* renderer, const GameItem* selected_game) {
+    // Use the selected game's cover as a cinematic backdrop, darkened for readable UI.
+    if (selected_game && !selected_game->id.empty()) {
+        static std::string cached_id;
+        static SDL_Texture* backdrop = nullptr;
+        if (cached_id != selected_game->id) {
+            if (backdrop) SDL_DestroyTexture(backdrop);
+            backdrop = nullptr;
+            cached_id = selected_game->id;
+            const std::string path = std::string("/app0/assets/") + selected_game->id + ".bmp";
+            SDL_Surface* surface = SDL_LoadBMP(path.c_str());
+            if (surface) {
+                backdrop = SDL_CreateTextureFromSurface(renderer, surface);
+                SDL_FreeSurface(surface);
+                if (backdrop) SDL_SetTextureBlendMode(backdrop, SDL_BLENDMODE_BLEND);
+            }
+        }
+        if (backdrop) {
+            SDL_SetTextureAlphaMod(backdrop, 92);
+            SDL_Rect full = {0, 0, SCREEN_WIDTH, SCREEN_HEIGHT};
+            SDL_RenderCopy(renderer, backdrop, nullptr, &full);
+        }
+    }
+    // Dark cinematic overlay keeps text legible over each game's changing artwork.
+    DrawRect(renderer, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, {4, 6, 12, 225}, true);
 
     // هالة زرقاء كهربائية في أعلى اليمين
     DrawRect(renderer, SCREEN_WIDTH - 680, 0, 680, 420, {0, 114, 255, 26}, true);
@@ -204,21 +226,46 @@ void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const
     DrawRect(renderer, mx, my, mw, mh, {9, 13, 26, 245}, true);
     DrawNeonGlow(renderer, mx, my, mw, mh, {0, 242, 254, 255}, {139, 92, 246, 255});
 
-    // غلاف اللعبة الكبير
+    // Large game artwork on the details panel.
     DrawRect(renderer, mx + mw - 380, my + 50, 320, 440, {15, 22, 40, 255}, true);
+    static std::map<std::string, SDL_Texture*> detail_covers;
+    SDL_Texture* detail_cover = nullptr;
+    auto cover_it = detail_covers.find(game.id);
+    if (cover_it != detail_covers.end()) detail_cover = cover_it->second;
+    else {
+        const std::string path = std::string("/app0/assets/") + game.id + ".bmp";
+        SDL_Surface* surface = SDL_LoadBMP(path.c_str());
+        if (surface) {
+            detail_cover = SDL_CreateTextureFromSurface(renderer, surface);
+            SDL_FreeSurface(surface);
+            if (detail_cover) detail_covers[game.id] = detail_cover;
+        }
+    }
+    if (detail_cover) {
+        SDL_Rect art = {mx + mw - 370, my + 60, 300, 420};
+        SDL_RenderCopy(renderer, detail_cover, nullptr, &art);
+    }
     DrawRect(renderer, mx + mw - 380, my + 50, 320, 440, {0, 242, 254, 150}, false);
 
-    DrawText(renderer, mx + 70, my + 65, game.title_en.substr(0, 32), 4, {255,255,255,255});
-    DrawText(renderer, mx + 70, my + 115, "SIZE " + game.size + "  VERSION " + game.version, 3, {120,210,245,255});
-    DrawText(renderer, mx + 70, my + 165, game.category.substr(0, 28), 3, {190,195,215,255});
+    DrawText(renderer, mx + 70, my + 55, game.title_en.substr(0, 32), 4, {255,255,255,255});
+    DrawText(renderer, mx + 70, my + 112, "SIZE " + game.size + "  VERSION " + game.version, 2, {120,210,245,255});
+    DrawText(renderer, mx + 70, my + 150, "RATING " + game.rating + "  PLAYERS " + game.players, 2, {230,230,245,255});
+    DrawText(renderer, mx + 70, my + 188, "AGE " + game.age_rating + "  CATEGORY " + game.category.substr(0, 20), 2, {190,195,215,255});
+    DrawText(renderer, mx + 70, my + 232, game.description.substr(0, 68), 2, {205,215,230,255});
+    DrawText(renderer, mx + 70, my + 264, game.description.size() > 68 ? game.description.substr(68, 68) : std::string(), 2, {205,215,230,255});
 
-    // Selectable package rows (Base / Update).
+    const char* labels[3] = {"BASE GAME", "GAME UPDATE", "DLC / ADD-ONS"};
     for (int i = 0; i < 3; i++) {
-        int ry = my + 280 + i * 95;
-        DrawRect(renderer, mx + 60, ry, mw - 500, 74, {255, 255, 255, 16}, true);
-        DrawRect(renderer, mx + 60, ry, mw - 500, 74, (i == 2) ? SDL_Color{139, 92, 246, 180} : SDL_Color{255, 255, 255, 35}, false);
-        // زر التحميل المباشر
-        DrawRect(renderer, mx + 80, ry + 17, 160, 40, {0, 114, 255, 235}, true);
+        int ry = my + 335 + i * 105;
+        const bool selected = i == selected_option;
+        DrawRect(renderer, mx + 60, ry, mw - 500, 82, selected ? SDL_Color{20,55,92,220} : SDL_Color{255,255,255,16}, true);
+        DrawRect(renderer, mx + 60, ry, mw - 500, 82, selected ? SDL_Color{0,242,254,220} : SDL_Color{255,255,255,35}, false);
+        DrawText(renderer, mx + 90, ry + 25, labels[i], 3, {255,255,255,255});
+        const bool available = (i == 0) ? !game.base_pkg.empty() :
+                               (i == 1) ? !game.update_pkg.empty() : !game.dlcs.empty();
+        DrawText(renderer, mx + mw - 650, ry + 30, available ? "AVAILABLE" : "NOT LISTED", 2,
+                 available ? SDL_Color{80,230,170,255} : SDL_Color{150,155,170,255});
+        DrawRect(renderer, mx + 80, ry + 16, 8, 50, selected ? SDL_Color{0,242,254,255} : SDL_Color{100,110,130,180}, true);
     }
 }
 
@@ -231,7 +278,9 @@ void RenderFooterBar(SDL_Renderer* renderer) {
 // دالة الرسم الرئيسية التي تُستدعى داخل حلقة main.cpp
 void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games) {
     EnableBlending(renderer);
-    RenderOrbisBackground(renderer);
+    const GameItem* selected_game = (!games.empty() && ui.selected_game_idx >= 0 && ui.selected_game_idx < static_cast<int>(games.size()))
+        ? &games[ui.selected_game_idx] : nullptr;
+    RenderOrbisBackground(renderer, selected_game);
     RenderTopBar(renderer, ui, theme);
 
     if (ui.current_tab == 0) {
