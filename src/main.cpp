@@ -7,12 +7,14 @@
 #include <orbis/Sysmodule.h>
 #include <orbis/Pad.h>
 #include <orbis/UserService.h>
+#include <orbis/AppInstUtil.h>
 #include <iostream>
 #include <vector>
 #include <string>
 #include <fstream>
 #include <cstring>
 #include <cstdio>
+#include <cstdlib>
 #include <sys/stat.h>
 #include "json.hpp"
 #include "config.h"
@@ -22,6 +24,31 @@
 
 // تعريف الدالة الموجودة في ui.cpp
 void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games, const std::vector<GameItem>& apps, Language lang, const std::string& download_status);
+
+
+extern "C" {
+struct BgftInitParams { void* heap; size_t heapSize; };
+struct BgftDownloadParam {
+    int userId;
+    int entitlementType;
+    const char* id;
+    const char* contentUrl;
+    const char* contentExUrl;
+    const char* contentName;
+    const char* iconPath;
+    const char* skuId;
+    int option;
+    const char* playgoScenarioId;
+    const char* releaseDate;
+    const char* packageType;
+    const char* packageSubType;
+    unsigned long packageSize;
+};
+struct BgftDownloadParamEx { BgftDownloadParam param; unsigned int slot; };
+int sceBgftServiceInit(BgftInitParams* params);
+int sceBgftServiceIntDownloadRegisterTaskByStorageEx(BgftDownloadParamEx* params, int* taskId);
+int sceBgftServiceDownloadStartTask(int taskId);
+}
 
 // اتصال شبكة موحد للمكتبة: تحميل وحدات النظام ثم تهيئة Net و HTTP مرة واحدة.
 static SDL_AudioDeviceID g_ui_audio = 0;
@@ -131,9 +158,80 @@ bool DownloadPkgFile(const std::string& url, const std::string& output_path) {
     return HttpDownloadFile(url, output_path);
 }
 
-// دالة تثبيت ملف PKG داخل نظام البلاي ستيشن بعد اكتمال التحميل
-void InstallPkgOnPS4(const std::string& pkg_path) {
-    std::cout << "Installing PKG: " << pkg_path << std::endl;
+// تثبيت PKG عبر خدمة النظام BGFT مثل مثبت GoldHEN؛ لا يحذف أي تطبيق موجود.
+bool InstallPkgOnPS4(const std::string& pkg_path, const std::string& display_name, std::string& error) {
+    static bool modules_ready = false;
+    static bool appinst_ready = false;
+    static bool bgft_ready = false;
+    static void* bgft_heap = nullptr;
+    if (!modules_ready) {
+        int rc = static_cast<int>(sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_APPINSTUTIL));
+        if (rc != 0) { error = "AppInstUtil module failed: " + std::to_string(rc); return false; }
+        rc = static_cast<int>(sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_BGFT));
+        if (rc != 0) { error = "BGFT module failed: " + std::to_string(rc); return false; }
+        modules_ready = true;
+    }
+    if (!appinst_ready) {
+        const int rc = sceAppInstUtilInitialize();
+        if (rc != 0) { error = "AppInstUtil initialization failed: " + std::to_string(rc); return false; }
+        appinst_ready = true;
+    }
+    char title_id[16] = {};
+    int is_app = 0;
+    int rc = sceAppInstUtilGetTitleIdFromPkg(pkg_path.c_str(), title_id, &is_app);
+    if (rc != 0 || title_id[0] == '\0') {
+        error = "The downloaded file is not a valid PS4 PKG";
+        return false;
+    }
+    if (std::strcmp(title_id, APP_TITLE_ID) == 0) {
+        error = "The store cannot replace itself while running";
+        return false;
+    }
+    if (!bgft_ready) {
+        bgft_heap = std::calloc(1, 1024 * 1024);
+        if (!bgft_heap) { error = "Not enough memory for the installer"; return false; }
+        BgftInitParams init = {};
+        init.heap = bgft_heap;
+        init.heapSize = 1024 * 1024;
+        rc = sceBgftServiceInit(&init);
+        if (rc != 0) { error = "BGFT initialization failed: " + std::to_string(rc); return false; }
+        bgft_ready = true;
+    }
+    // BGFT runs outside the app sandbox: /data maps to /user/data for the system service.
+    std::string system_path = pkg_path;
+    if (system_path.compare(0, 6, "/data/") == 0) system_path = "/user" + system_path;
+    BgftDownloadParamEx params = {};
+    params.slot = 0;
+    params.param.entitlementType = 5;
+    params.param.id = "";
+    params.param.contentUrl = system_path.c_str();
+    params.param.contentName = display_name.c_str();
+    params.param.option = 0x2; // invisible local-copy task; system install notification remains visible
+    params.param.playgoScenarioId = "0";
+    int task_id = -1;
+    rc = sceBgftServiceIntDownloadRegisterTaskByStorageEx(&params, &task_id);
+    if (static_cast<unsigned int>(rc) == 0x80990088u || static_cast<unsigned int>(rc) == 0x80990015u) {
+        error = "This title is already installed; the store will not remove it automatically";
+        return false;
+    }
+    if (rc != 0) {
+        char message[96];
+        std::snprintf(message, sizeof(message), "Could not register install (0x%08X)", static_cast<unsigned int>(rc));
+        error = message;
+        return false;
+    }
+    rc = sceBgftServiceDownloadStartTask(task_id);
+    if (rc != 0) {
+        char message[96];
+        std::snprintf(message, sizeof(message), "Could not start install (0x%08X)", static_cast<unsigned int>(rc));
+        error = message;
+        return false;
+    }
+    if (startup_log.is_open()) {
+        startup_log << "BGFT install started: " << title_id << " task " << task_id << std::endl;
+        startup_log.flush();
+    }
+    return true;
 }
 
 int main(int argc, char* argv[]) {
@@ -430,7 +528,12 @@ int main(int argc, char* argv[]) {
                                     selected.id + package_suffix;
                                 download_status = "Downloading...";
                                 if (DownloadPkgFile(url, filename)) {
-                                    download_status = "Downloaded: " + filename;
+                                    std::string install_error;
+                                    if (InstallPkgOnPS4(filename, selected.title_en, install_error)) {
+                                        download_status = "Installation started: " + selected.title_en;
+                                    } else {
+                                        download_status = "Downloaded, install not started: " + install_error;
+                                    }
                                 } else {
                                     download_status = "Download failed - check internet";
                                 }
