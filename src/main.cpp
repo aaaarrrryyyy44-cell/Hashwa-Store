@@ -230,6 +230,8 @@ int main(int argc, char* argv[]) {
     bool running = true;
     SDL_Event event;
 
+    // حالة عملية التنزيل الحالية؛ التنزيل يحفظ PKG ولا يدّعي تثبيته تلقائياً.
+    std::string download_status = "Ready";
     // 3. حلقة التشغيل الرئيسية واستقبال أوامر يد التحكم (DualShock / DualSense)
     while (running) {
         StoreStrings strings = GetStrings(settings.current_lang);
@@ -249,21 +251,52 @@ int main(int argc, char* argv[]) {
                 controller = nullptr;
             }
             if (event.type == SDL_CONTROLLERBUTTONDOWN) {
+                const int game_count = static_cast<int>(games.size());
                 switch (event.cbutton.button) {
-                    case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: // زر L1 للتنقل بين التبويبات
+                    case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:
                         ui.current_tab = (ui.current_tab > 0) ? ui.current_tab - 1 : 2;
+                        ui.show_game_modal = false;
                         break;
-                    case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: // زر R1 للتنقل بين التبويبات
+                    case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:
                         ui.current_tab = (ui.current_tab < 2) ? ui.current_tab + 1 : 0;
+                        ui.show_game_modal = false;
                         break;
-                    case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: // التصفح الأفقي يميناً
-                        if (ui.current_tab == 0) ui.selected_game_idx++;
+                    case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
+                        if (ui.show_game_modal) {
+                            ui.modal_option_idx = (ui.modal_option_idx + 1) % 2;
+                        } else if (ui.current_tab == 0 && game_count > 0) {
+                            ui.selected_game_idx = (ui.selected_game_idx + 1) % game_count;
+                        }
                         break;
-                    case SDL_CONTROLLER_BUTTON_DPAD_LEFT: // التصفح الأفقي يساراً
-                        if (ui.current_tab == 0 && ui.selected_game_idx > 0) ui.selected_game_idx--;
+                    case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
+                        if (ui.show_game_modal) {
+                            ui.modal_option_idx = (ui.modal_option_idx + 1) % 2;
+                        } else if (ui.current_tab == 0 && game_count > 0) {
+                            ui.selected_game_idx = (ui.selected_game_idx + game_count - 1) % game_count;
+                        }
                         break;
-                    case SDL_CONTROLLER_BUTTON_A: // زر X للتأكيد وفتح تفاصيل التطبيق
-                        if (ui.current_tab == 0) {
+                    case SDL_CONTROLLER_BUTTON_A:
+                        if (ui.show_game_modal && game_count > 0 && ui.selected_game_idx < game_count) {
+                            const GameItem& selected = games[ui.selected_game_idx];
+                            const std::string& url = (ui.modal_option_idx == 0) ? selected.base_pkg : selected.update_pkg;
+                            if (url.empty()) {
+                                download_status = "This package is not available";
+                            } else {
+                                mkdir("/data/HashwaStore/downloads", 0777);
+                                const std::string filename = std::string("/data/HashwaStore/downloads/") +
+                                    selected.id + ((ui.modal_option_idx == 0) ? "_base.pkg" : "_update.pkg");
+                                download_status = "Downloading...";
+                                if (DownloadPkgFile(url, filename)) {
+                                    download_status = "Downloaded: " + filename;
+                                } else {
+                                    download_status = "Download failed - check internet";
+                                }
+                                if (startup_log.is_open()) {
+                                    startup_log << download_status << std::endl;
+                                    startup_log.flush();
+                                }
+                            }
+                        } else if (ui.current_tab == 0 && game_count > 0) {
                             ui.show_game_modal = true;
                             ui.modal_option_idx = 0;
                         } else if (ui.current_tab == 2 && !settings.themes.empty()) {
@@ -271,8 +304,10 @@ int main(int argc, char* argv[]) {
                             settings.Save();
                         }
                         break;
-                    case SDL_CONTROLLER_BUTTON_B: // زر O للرجوع
-                        ui.show_game_modal = false;
+                    case SDL_CONTROLLER_BUTTON_B:
+                        if (ui.show_game_modal) ui.show_game_modal = false;
+                        break;
+                    default:
                         break;
                 }
             }
@@ -283,7 +318,7 @@ int main(int argc, char* argv[]) {
         SDL_RenderClear(renderer);
 
         // رسم الواجهة الرسومية كاملة (الشريط العلوي + بطاقات الألعاب + القوائم)
-        RenderStoreUI(renderer, ui, active_theme, settings.cover_size, games);
+        if (!games.empty() && ui.selected_game_idx >= static_cast<int>(games.size())) ui.selected_game_idx = 0;\n        RenderStoreUI(renderer, ui, active_theme, settings.cover_size, games);
 
         // تحديث الشاشة
         SDL_RenderPresent(renderer);
