@@ -43,5 +43,9 @@ Last updated: 2026-12-18
 - Inspect the result and logs; fix any further PKG packaging issues.
 - Verify the uploaded artifact exists and is a real PKG before marking Batch 2 complete.
 
+- Latest validation: Actions run `50291301742` (run #39) completed with failure at `Make PKG`; C++ compilation/linking succeeded. The exact error was `OpenOrbis create-gp4 tool not found` because `create-gp4` is distributed separately from the main toolchain archive.
+- Corrected `.github/workflows/build_pkg.yml` again: download and extract the official `OpenOrbis/create-gp4` Linux binaries release separately, then locate and execute it from `/opt/oo`.
+- Latest workflow fix commit: `f74589653545b2b14f905785801fa64646d9f1f3`. Awaiting its Actions run; no PKG artifact is verified yet.
+
 ## Resume instruction
 Resume from “Next batch — Batch 2”. Preserve the requirements above and update this file after each completed batch.
