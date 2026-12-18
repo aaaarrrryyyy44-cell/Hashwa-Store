@@ -62,6 +62,7 @@ jobs:
               for result in pool.map(make_cover, games):
                   print(result)
           PY
+          python3 tools/validate_catalog.py server/games.json
           python3 -m venv /tmp/arabic-env
           /tmp/arabic-env/bin/pip install --disable-pip-version-check pillow arabic-reshaper python-bidi
           /tmp/arabic-env/bin/python tools/generate_arabic_assets.py server/games.json build/assets
