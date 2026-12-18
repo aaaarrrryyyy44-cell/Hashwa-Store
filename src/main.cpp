@@ -372,7 +372,7 @@ int main(int argc, char* argv[]) {
                         ui.show_game_modal = false;
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
-                        if (ui.show_game_modal) ui.modal_option_idx = (ui.modal_option_idx + 1) % (2 + (games.empty() ? 1 : std::max(1, static_cast<int>(active_items[ui.selected_game_idx].dlcs.size()))));
+                        if (ui.show_game_modal) ui.modal_option_idx = (ui.modal_option_idx + 1) % (2 + (active_items.empty() ? 1 : std::max(1, static_cast<int>(active_items[ui.selected_game_idx].dlcs.size()))));
                         else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0) ui.selected_game_idx = (ui.selected_game_idx + 1) % game_count;
                         else if (ui.current_tab == 3) settings.cover_size = (settings.cover_size == COVER_LARGE) ? COVER_SMALL : static_cast<CoverSize>(static_cast<int>(settings.cover_size) + 1);
                         break;
@@ -385,9 +385,9 @@ int main(int argc, char* argv[]) {
                             ui.selected_game_idx = (ui.selected_game_idx + game_count - (5 % game_count)) % game_count;
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
-                        if (ui.show_game_modal) ui.modal_option_idx = (ui.modal_option_idx + 1) % (2 + (games.empty() ? 1 : std::max(1, static_cast<int>(games[ui.selected_game_idx].dlcs.size()))));
+                        if (ui.show_game_modal) ui.modal_option_idx = (ui.modal_option_idx + 1) % (2 + (games.empty() ? 1 : std::max(1, static_cast<int>(active_items[ui.selected_game_idx].dlcs.size()))));
                         else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0) ui.selected_game_idx = (ui.selected_game_idx + game_count - 1) % game_count;
-                        else if (ui.current_tab == 2) settings.cover_size = (settings.cover_size == COVER_SMALL) ? COVER_LARGE : static_cast<CoverSize>(static_cast<int>(settings.cover_size) - 1);
+                        else if (ui.current_tab == 3) settings.cover_size = (settings.cover_size == COVER_SMALL) ? COVER_LARGE : static_cast<CoverSize>(static_cast<int>(settings.cover_size) - 1);
                         break;
                     case SDL_CONTROLLER_BUTTON_A:
                         if (ui.show_game_modal && game_count > 0 && ui.selected_game_idx < game_count) {
@@ -424,16 +424,16 @@ int main(int argc, char* argv[]) {
                                     startup_log.flush();
                                 }
                             }
-                        } else if (ui.current_tab == 0 && game_count > 0) {
+                        } else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0) {
                             ui.show_game_modal = true;
                             ui.modal_option_idx = 0;
-                        } else if (ui.current_tab == 2 && !settings.themes.empty()) {
+                        } else if (ui.current_tab == 3 && !settings.themes.empty()) {
                             settings.theme_index = (settings.theme_index + 1) % settings.themes.size();
                             settings.Save();
                         }
                         break;
                     case SDL_CONTROLLER_BUTTON_Y:
-                        if (ui.current_tab == 2) { settings.current_lang = (settings.current_lang == LANG_AR) ? LANG_EN : LANG_AR; settings.Save(); }
+                        if (ui.current_tab == 3) { settings.current_lang = (settings.current_lang == LANG_AR) ? LANG_EN : LANG_AR; settings.Save(); }
                         break;
                     case SDL_CONTROLLER_BUTTON_B:
                         if (ui.show_game_modal) ui.show_game_modal = false;
