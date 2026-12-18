@@ -18,9 +18,6 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
 
 // دالة التحميل المباشر لملفات PKG باستخدام مكتبة Orbis HTTP المدمجة في PS4
 bool DownloadPkgFile(const std::string& url, const std::string& output_path) {
-    sceSysmoduleLoadModule(ORBIS_SYSMODULE_NET);
-    sceSysmoduleLoadModule(ORBIS_SYSMODULE_HTTP);
-
     int netMemId = sceNetPoolCreate("HashwaNetPool", 16 * 1024, 0);
     if (netMemId < 0) return false;
 
