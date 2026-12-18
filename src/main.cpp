@@ -9,6 +9,9 @@
 #include "ui.h"
 #include "settings.h"
 
+// تعريف الدالة الموجودة في ui.cpp
+void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size);
+
 // دالة كتابة البيانات المحملة من السيرفر إلى القرص الصلب للبلاي ستيشن
 size_t WriteDataCallback(void* ptr, size_t size, size_t nmemb, FILE* stream) {
     return fwrite(ptr, size, nmemb, stream);
@@ -39,8 +42,6 @@ bool DownloadPkgFile(const std::string& url, const std::string& output_path) {
 
 // دالة تثبيت ملف PKG داخل نظام البلاي ستيشن بعد اكتمال التحميل
 void InstallPkgOnPS4(const std::string& pkg_path) {
-    // يتم هنا استدعاء واجهة النظام sceAppInstUtilInstallByPackage
-    // لتثبيت اللعبة أو التحديث أو تحديث المكتبة نفسها في الخلفية
     std::cout << "Installing PKG: " << pkg_path << std::endl;
 }
 
@@ -65,7 +66,6 @@ int main(int argc, char* argv[]) {
 
     StoreUI ui;
     bool running = true;
-    bool store_update_available = false;
     SDL_Event event;
 
     // 3. حلقة التشغيل الرئيسية واستقبال أوامر يد التحكم (DualShock / DualSense)
@@ -77,13 +77,12 @@ int main(int argc, char* argv[]) {
             if (event.type == SDL_QUIT) {
                 running = false;
             }
-            // التعامل مع أزرار يد التحكم
             if (event.type == SDL_CONTROLLERBUTTONDOWN) {
                 switch (event.cbutton.button) {
-                    case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: // زر L1 للتنقل بين القوائم
+                    case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: // زر L1 للتنقل بين التبويبات
                         ui.current_tab = (ui.current_tab > 0) ? ui.current_tab - 1 : 2;
                         break;
-                    case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: // زر R1 للتنقل بين القوائم
+                    case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: // زر R1 للتنقل بين التبويبات
                         ui.current_tab = (ui.current_tab < 2) ? ui.current_tab + 1 : 0;
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: // التصفح الأفقي يميناً
@@ -92,9 +91,9 @@ int main(int argc, char* argv[]) {
                     case SDL_CONTROLLER_BUTTON_DPAD_LEFT: // التصفح الأفقي يساراً
                         if (ui.current_tab == 0 && ui.selected_game_idx > 0) ui.selected_game_idx--;
                         break;
-                    case SDL_CONTROLLER_BUTTON_A: // زر X للتأكيد أو تغيير الإعدادات
+                    case SDL_CONTROLLER_BUTTON_A: // زر X للتأكيد أو حفظ الإعدادات
                         if (ui.current_tab == 2) {
-                            // حفظ الإعدادات تلقائياً عند التعديل
+                            settings.theme_index = (settings.theme_index + 1) % settings.themes.size();
                             settings.Save();
                         }
                         break;
@@ -108,6 +107,9 @@ int main(int argc, char* argv[]) {
         // مسح الشاشة بلون الثيم المختار
         SDL_SetRenderDrawColor(renderer, active_theme.bg_dark.r, active_theme.bg_dark.g, active_theme.bg_dark.b, 255);
         SDL_RenderClear(renderer);
+
+        // رسم الواجهة الرسومية كاملة (الشريط العلوي + بطاقات الألعاب + القوائم)
+        RenderStoreUI(renderer, ui, active_theme, settings.cover_size);
 
         // تحديث الشاشة
         SDL_RenderPresent(renderer);
