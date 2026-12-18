@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Build compact, pre-shaped Arabic text bitmaps for the native SDL2 PS4 UI."""
+import glob, json, os, sys
+import arabic_reshaper
+from bidi.algorithm import get_display
+from PIL import Image, ImageDraw, ImageFont
+
+if len(sys.argv) != 3:
+    raise SystemExit("usage: generate_arabic_assets.py games.json output_dir")
+source_path, output_dir = sys.argv[1], sys.argv[2]
+os.makedirs(output_dir, exist_ok=True)
+with open(source_path, encoding="utf-8") as stream:
+    catalogue = json.load(stream)
+font_candidates = (
+    glob.glob("/usr/share/fonts/**/*NotoNaskhArabic-Regular.ttf", recursive=True)
+    + glob.glob("/usr/share/fonts/**/*NotoSansArabic-Regular.ttf", recursive=True)
+    + glob.glob("/usr/share/fonts/**/*DejaVuSans.ttf", recursive=True)
+)
+if not font_candidates:
+    raise SystemExit("No Arabic-capable font found; install fonts-noto-core")
+font_path = font_candidates[0]
+
+def shaped(text):
+    text = str(text or "").strip()
+    return get_display(arabic_reshaper.reshape(text)) if text else ""
+
+def wrapped(text, font, max_width, max_lines):
+    words = str(text or "").split()
+    lines, current = [], ""
+    for word in words:
+        candidate = (current + " " + word).strip()
+        if current and font.getlength(shaped(candidate)) > max_width:
+            lines.append(current)
+            current = word
+            if len(lines) >= max_lines:
+                break
+        else:
+            current = candidate
+    if current and len(lines) < max_lines:
+        lines.append(current)
+    return lines
+
+def save_text(name, text, width, height, size, max_lines=1):
+    image = Image.new("L", (width, height), 0)
+    draw = ImageDraw.Draw(image)
+    font = ImageFont.truetype(font_path, size)
+    lines = wrapped(text, font, width - 28, max_lines)
+    line_height = size + 9
+    y = max(4, (height - len(lines) * line_height) // 2)
+    for line in lines:
+        draw.text((width - 14, y), shaped(line), font=font, fill=255, anchor="ra")
+        y += line_height
+    image.save(os.path.join(output_dir, name + ".bmp"), format="BMP")
+
+labels = {
+    "tab_games":"الألعاب", "tab_apps":"التطبيقات", "tab_downloads":"التنزيلات",
+    "tab_settings":"الإعدادات", "settings_title":"إعدادات المكتبة",
+    "settings_language":"لغة الواجهة: العربية", "settings_theme":"تغيير لون الواجهة",
+    "settings_cover":"حجم أغلفة الألعاب",
+    "settings_controls":"يمين ويسار: تغيير الحجم   مثلث: اللغة   مربع: اللون",
+    "downloads_title":"ملفات الحزم التي تم تنزيلها",
+    "downloads_path":"مسار الحفظ: /data/HashwaStore/downloads",
+    "downloads_note":"يمكن تثبيت ملفات PKG من مثبت الحزم في GoldHEN",
+    "action_app":"تنزيل التطبيق", "action_base":"تنزيل اللعبة الأساسية",
+    "action_update":"تنزيل تحديث اللعبة", "action_dlc":"الإضافات والمحتويات",
+    "available":"الرابط متوفر", "not_listed":"لا يوجد رابط",
+    "footer_select":"× تحديد", "footer_back":"○ رجوع", "footer_tabs":"L1 / R1 الأقسام",
+}
+for key, value in labels.items():
+    save_text("AR_ui_" + key, value, 900, 72, 34, 1)
+
+items = catalogue.get("games", [])
+for item in items:
+    item_id = str(item.get("id", "")).strip()
+    if not item_id:
+        continue
+    title = item.get("title_ar") or item.get("title_en") or item_id
+    description = item.get("description") or ""
+    info = "   •   ".join([
+        "الإصدار " + str(item.get("version", "—")),
+        "الحجم " + str(item.get("size", "—")),
+        "التقييم " + str(item.get("rating", "—")),
+        "اللاعبون " + str(item.get("players", "—")),
+        "التصنيف " + str(item.get("category", "—")),
+        "العمر " + str(item.get("age_rating", "—")),
+    ])
+    save_text("AR_" + item_id + "_title", title, 900, 72, 36, 1)
+    save_text("AR_" + item_id + "_info", info, 900, 150, 25, 3)
+    save_text("AR_" + item_id + "_description", description, 900, 150, 25, 3)
+print("Arabic bitmap assets generated for", len(items), "catalogue entries")
