@@ -115,6 +115,8 @@ static int g_http_template = -1;
 
 static pthread_mutex_t g_download_mutex = PTHREAD_MUTEX_INITIALIZER;
 static bool g_download_active = false;
+static pthread_t g_download_thread;
+static bool g_download_thread_valid = false;
 static uint64_t g_download_received = 0;
 static uint64_t g_download_total = 0;
 static double g_download_speed = 0.0;
@@ -375,6 +377,13 @@ static bool StartDownloadAndInstall(const std::string& url, const std::string& p
         pthread_mutex_unlock(&g_download_mutex);
         return false;
     }
+    const bool reap_previous = g_download_thread_valid;
+    const pthread_t previous_thread = g_download_thread;
+    g_download_thread_valid = false;
+    pthread_mutex_unlock(&g_download_mutex);
+    if (reap_previous) pthread_join(previous_thread, nullptr);
+
+    pthread_mutex_lock(&g_download_mutex);
     g_download_active = true;
     g_download_status = "Downloading: " + title;
     g_download_received = 0;
@@ -393,7 +402,10 @@ static bool StartDownloadAndInstall(const std::string& url, const std::string& p
         pthread_mutex_unlock(&g_download_mutex);
         return false;
     }
-    pthread_detach(thread);
+    pthread_mutex_lock(&g_download_mutex);
+    g_download_thread = thread;
+    g_download_thread_valid = true;
+    pthread_mutex_unlock(&g_download_mutex);
     return true;
 }
 
@@ -867,6 +879,13 @@ int main(int argc, char* argv[]) {
 
     // تنظيف الموارد عند الإغلاق
     settings.Save();
+    // Keep the HTTP context alive until the worker has fully stopped.
+    pthread_mutex_lock(&g_download_mutex);
+    const bool join_download = g_download_thread_valid;
+    const pthread_t download_thread = g_download_thread;
+    g_download_thread_valid = false;
+    pthread_mutex_unlock(&g_download_mutex);
+    if (join_download) pthread_join(download_thread, nullptr);
     if (g_ui_audio) { SDL_ClearQueuedAudio(g_ui_audio); SDL_CloseAudioDevice(g_ui_audio); g_ui_audio = 0; }
     if (native_pad >= 0) scePadClose(native_pad);
     if (user_service_ready) sceUserServiceTerminate();
