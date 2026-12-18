@@ -165,7 +165,7 @@ bool InstallPkgOnPS4(const std::string& pkg_path, const std::string& display_nam
     static bool bgft_ready = false;
     static void* bgft_heap = nullptr;
     if (!modules_ready) {
-        int rc = static_cast<int>(sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_APPINSTUTIL));
+        int rc = static_cast<int>(sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_APP_INST_UTIL));
         if (rc != 0) { error = "AppInstUtil module failed: " + std::to_string(rc); return false; }
         rc = static_cast<int>(sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_BGFT));
         if (rc != 0) { error = "BGFT module failed: " + std::to_string(rc); return false; }
