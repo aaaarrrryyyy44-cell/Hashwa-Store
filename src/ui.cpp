@@ -2,6 +2,70 @@
 #include "config.h"
 #include <SDL2/SDL.h>
 #include <map>
+#include <array>
+#include <string>
+
+
+// Tiny built-in 5x7 font keeps the UI readable without adding an external SDL_ttf dependency.
+static void DrawText(SDL_Renderer* renderer, int x, int y, const std::string& value, int scale, SDL_Color color) {
+    static const std::map<char, std::array<const char*,7>> font = {
+        {'A',{"01110","10001","10001","11111","10001","10001","10001"}},
+        {'B',{"11110","10001","10001","11110","10001","10001","11110"}},
+        {'C',{"01111","10000","10000","10000","10000","10000","01111"}},
+        {'D',{"11110","10001","10001","10001","10001","10001","11110"}},
+        {'E',{"11111","10000","10000","11110","10000","10000","11111"}},
+        {'F',{"11111","10000","10000","11110","10000","10000","10000"}},
+        {'G',{"01111","10000","10000","10111","10001","10001","01111"}},
+        {'H',{"10001","10001","10001","11111","10001","10001","10001"}},
+        {'I',{"11111","00100","00100","00100","00100","00100","11111"}},
+        {'J',{"00111","00010","00010","00010","10010","10010","01100"}},
+        {'K',{"10001","10010","10100","11000","10100","10010","10001"}},
+        {'L',{"10000","10000","10000","10000","10000","10000","11111"}},
+        {'M',{"10001","11011","10101","10101","10001","10001","10001"}},
+        {'N',{"10001","11001","10101","10011","10001","10001","10001"}},
+        {'O',{"01110","10001","10001","10001","10001","10001","01110"}},
+        {'P',{"11110","10001","10001","11110","10000","10000","10000"}},
+        {'Q',{"01110","10001","10001","10001","10101","10010","01101"}},
+        {'R',{"11110","10001","10001","11110","10100","10010","10001"}},
+        {'S',{"01111","10000","10000","01110","00001","00001","11110"}},
+        {'T',{"11111","00100","00100","00100","00100","00100","00100"}},
+        {'U',{"10001","10001","10001","10001","10001","10001","01110"}},
+        {'V',{"10001","10001","10001","10001","10001","01010","00100"}},
+        {'W',{"10001","10001","10001","10101","10101","10101","01010"}},
+        {'X',{"10001","10001","01010","00100","01010","10001","10001"}},
+        {'Y',{"10001","10001","01010","00100","00100","00100","00100"}},
+        {'Z',{"11111","00001","00010","00100","01000","10000","11111"}},
+        {'0',{"01110","10001","10011","10101","11001","10001","01110"}},
+        {'1',{"00100","01100","00100","00100","00100","00100","01110"}},
+        {'2',{"01110","10001","00001","00010","00100","01000","11111"}},
+        {'3',{"11110","00001","00001","01110","00001","00001","11110"}},
+        {'4',{"00010","00110","01010","10010","11111","00010","00010"}},
+        {'5',{"11111","10000","10000","11110","00001","00001","11110"}},
+        {'6',{"01110","10000","10000","11110","10001","10001","01110"}},
+        {'7',{"11111","00001","00010","00100","01000","01000","01000"}},
+        {'8',{"01110","10001","10001","01110","10001","10001","01110"}},
+        {'9',{"01110","10001","10001","01111","00001","00001","01110"}},
+        {'-',{"00000","00000","00000","11111","00000","00000","00000"}},
+        {'.',{"00000","00000","00000","00000","00000","00110","00110"}},
+        {':',{"00000","00110","00110","00000","00110","00110","00000"}},
+        {'/',{"00001","00010","00010","00100","01000","01000","10000"}},
+        {' ',{"00000","00000","00000","00000","00000","00000","00000"}}
+    };
+    SDL_SetRenderDrawColor(renderer,color.r,color.g,color.b,color.a);
+    int cursor=x;
+    for(char raw:value) {
+        char ch=(raw>='a'&&raw<='z') ? char(raw-'a'+'A') : raw;
+        auto it=font.find(ch);
+        if(it==font.end()) { cursor += 6*scale; continue; }
+        for(int row=0;row<7;row++) for(int col=0;col<5;col++) {
+            if(it->second[row][col]=='1') {
+                SDL_Rect px={cursor+col*scale,y+row*scale,scale,scale};
+                SDL_RenderFillRect(renderer,&px);
+            }
+        }
+        cursor += 6*scale;
+    }
+}
 
 // تفعيل الشفافية (Alpha Blending) لتأثير الزجاج والتوهج (Glassmorphism & Neon Glow)
 static void EnableBlending(SDL_Renderer* renderer) {
@@ -70,7 +134,7 @@ void RenderTopBar(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& t
         bool is_active = (ui.current_tab == i);
 
         SDL_Color bg = is_active ? SDL_Color{0, 114, 255, 220} : SDL_Color{255, 255, 255, 16};
-        DrawRect(renderer, x, y, tab_w, tab_h, bg, true);
+        DrawRect(renderer, x, y, tab_w, tab_h, bg, true);\n        const char* labels[3] = {"GAMES", "DOWNLOADS", "SETTINGS"};\n        DrawText(renderer, x + 22, y + 20, labels[i], 3, {255,255,255,255});
 
         if (is_active) {
             DrawNeonGlow(renderer, x, y, tab_w, tab_h, cyan, purple);
@@ -116,7 +180,7 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
                 if (cover) cache[game.id] = cover;
             }
         }
-        if (cover) SDL_RenderCopy(renderer, cover, nullptr, &cover_rect);
+        if (cover) SDL_RenderCopy(renderer, cover, nullptr, &cover_rect);\n        DrawText(renderer, x + 20, y + card_h - 88, game.title_en.substr(0, 18), 2, {245,248,255,255});\n        DrawText(renderer, x + 20, y + card_h - 52, game.size + "  V" + game.version, 2, {150,190,220,255});
         DrawRect(renderer, x + 20, y + card_h - 96, card_w - 40, 2, {255, 255, 255, 45}, true);
         DrawRect(renderer, x + 20, y + card_h - 70, card_w - 40, 12, {8, 12, 22, 255}, true);
         DrawRect(renderer, x + 20, y + card_h - 70, game.base_pkg.empty() ? 20 : card_w - 40, 12,
@@ -127,7 +191,7 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
 }
 
 // رسم نافذة التفاصيل السينمائية (Cinematic Modal) عند الضغط على X
-void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme) {
+void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const GameItem& game, int selected_option) {
     // تعتيم الخلفية
     DrawRect(renderer, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, {3, 5, 12, 220}, true);
 
@@ -140,7 +204,7 @@ void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme) {
     DrawRect(renderer, mx + mw - 380, my + 50, 320, 440, {15, 22, 40, 255}, true);
     DrawRect(renderer, mx + mw - 380, my + 50, 320, 440, {0, 242, 254, 150}, false);
 
-    // صفوف حزم التحميل (Base PKG / Update / Orbis Arabic Patch)
+    DrawText(renderer, mx + 70, my + 65, game.title_en.substr(0, 32), 4, {255,255,255,255});\n    DrawText(renderer, mx + 70, my + 115, "SIZE " + game.size + "  VERSION " + game.version, 3, {120,210,245,255});\n    DrawText(renderer, mx + 70, my + 165, game.category.substr(0, 28), 3, {190,195,215,255});\n\n    // Selectable package rows (Base / Update).
     for (int i = 0; i < 3; i++) {
         int ry = my + 280 + i * 95;
         DrawRect(renderer, mx + 60, ry, mw - 500, 74, {255, 255, 255, 16}, true);
@@ -179,7 +243,7 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
     }
 
     if (ui.show_game_modal) {
-        RenderCinematicModal(renderer, theme);
+        if (!games.empty() && ui.selected_game_idx >= 0 && ui.selected_game_idx < static_cast<int>(games.size()))\n            RenderCinematicModal(renderer, theme, games[ui.selected_game_idx], ui.modal_option_idx);
     }
 
     RenderFooterBar(renderer);
