@@ -204,6 +204,7 @@ static bool HttpDownloadFile(const std::string& url, const std::string& output_p
             has_content_length != 0 && content_length > 0;
         auto speed_window_start = std::chrono::steady_clock::now();
         uint64_t speed_window_bytes = 0;
+        double current_speed = 0.0;
         if (report_progress) SetDownloadProgress(0, length_known ? static_cast<uint64_t>(content_length) : 0, 0.0);
         std::ofstream file(temp_path.c_str(), std::ios::binary | std::ios::trunc);
         if (file.is_open()) {
@@ -220,12 +221,13 @@ static bool HttpDownloadFile(const std::string& url, const std::string& output_p
                     const auto now = std::chrono::steady_clock::now();
                     const double elapsed = std::chrono::duration<double>(now - speed_window_start).count();
                     if (elapsed >= 0.5) {
+                        current_speed = speed_window_bytes / elapsed;
                         SetDownloadProgress(totalBytes, length_known ? static_cast<uint64_t>(content_length) : 0,
-                                            speed_window_bytes / elapsed);
+                                            current_speed);
                         speed_window_start = now;
                         speed_window_bytes = 0;
                     } else {
-                        SetDownloadProgress(totalBytes, length_known ? static_cast<uint64_t>(content_length) : 0, g_download_speed);
+                        SetDownloadProgress(totalBytes, length_known ? static_cast<uint64_t>(content_length) : 0, current_speed);
                     }
                 }
             }
