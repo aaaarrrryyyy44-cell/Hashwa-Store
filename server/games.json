@@ -122,6 +122,54 @@
       "base_pkg_url": "https://store.brewology.com/dl/19282/RemotePkgInstallerNextGen-0.0.10.pkg",
       "update_pkg_url": "",
       "dlc_list": []
+    },
+    {
+      "id": "JFPS40000",
+      "title_ar": "مشغل Jellyfin الرسمي للبلايستيشن",
+      "title_en": "Jellyfin for PS4",
+      "category": "فيديو وترفيه",
+      "size": "37.1 MB",
+      "version": "1.17",
+      "cover_url": "",
+      "base_pkg_url": "https://store.brewology.com/dl/28977/IV0000-JFPS40000_00-JELLYFINPS400000.pkg",
+      "update_pkg_url": "",
+      "dlc_list": []
+    },
+    {
+      "id": "LIBR00001",
+      "title_ar": "قارئ الكتب والملفات والموسوعات",
+      "title_en": "Librarian",
+      "category": "كتب وقراءة",
+      "size": "25.3 MB",
+      "version": "01.00",
+      "cover_url": "",
+      "base_pkg_url": "https://store.brewology.com/dl/15934/IV0000-LIBR00001_00-LIBRARIANPS40000.pkg",
+      "update_pkg_url": "",
+      "dlc_list": []
+    },
+    {
+      "id": "PKGM20000",
+      "title_ar": "دمج أجزاء ملفات PKG",
+      "title_en": "PKG Merger",
+      "category": "أدوات وتثبيت",
+      "size": "6.3 MB",
+      "version": "1.0",
+      "cover_url": "",
+      "base_pkg_url": "https://store.brewology.com/dl/29726/IV0000-PKGM20000_00-PKGMERGER2000000.pkg",
+      "update_pkg_url": "",
+      "dlc_list": []
+    },
+    {
+      "id": "MLMP00001",
+      "title_ar": "بث ألعاب الكمبيوتر إلى البلايستيشن",
+      "title_en": "Moonlight MP",
+      "category": "ألعاب وبث",
+      "size": "9.1 MB",
+      "version": "3.42",
+      "cover_url": "",
+      "base_pkg_url": "https://store.brewology.com/dl/28668/moonlight-mp-ps4_3.42.pkg",
+      "update_pkg_url": "",
+      "dlc_list": []
     }
   ]
 }
