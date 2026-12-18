@@ -43,14 +43,14 @@ def wrapped(text, font, max_width, max_lines):
     return lines
 
 def save_text(name, text, width, height, size, max_lines=1):
-    image = Image.new("L", (width, height), 0)
+    image = Image.new("RGB", (width, height), (0, 0, 0))
     draw = ImageDraw.Draw(image)
     font = ImageFont.truetype(font_path, size)
     lines = wrapped(text, font, width - 28, max_lines)
     line_height = size + 9
     y = max(4, (height - len(lines) * line_height) // 2)
     for line in lines:
-        draw.text((width - 14, y), shaped(line), font=font, fill=255, anchor="ra")
+        draw.text((width - 14, y), shaped(line), font=font, fill=(255, 255, 255), anchor="ra")
         y += line_height
     image.save(os.path.join(output_dir, name + ".bmp"), format="BMP")
 
