@@ -60,9 +60,24 @@ void InstallPkgOnPS4(const std::string& pkg_path) {
 }
 
 int main(int argc, char* argv[]) {
-    // 1. تهيئة الواجهة الرسومية بأبعاد التلفاز 1920x1080
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) < 0) {
+    // سجل تشخيصي لمعرفة سبب توقف التطبيق على الجهاز الحقيقي.
+    std::ofstream startup_log("/data/HashwaStore_startup.log", std::ios::app);
+    auto log_error = [&](const char* stage) {
+        if (startup_log.is_open()) {
+            startup_log << stage << ": " << SDL_GetError() << std::endl;
+            startup_log.flush();
+        }
+    };
+
+    // ابدأ بالفيديو فقط؛ فشل تهيئة يد التحكم لا ينبغي أن يمنع فتح المتجر.
+    if (SDL_Init(SDL_INIT_VIDEO) < 0) {
+        log_error("SDL_Init video failed");
         return -1;
+    }
+
+    // يد التحكم اختيارية، ونكمل التشغيل حتى لو لم تتوفر.
+    if (SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) < 0) {
+        log_error("SDL gamecontroller unavailable");
     }
 
     SDL_Window* window = SDL_CreateWindow(
@@ -71,7 +86,27 @@ int main(int argc, char* argv[]) {
         SCREEN_WIDTH, SCREEN_HEIGHT,
         SDL_WINDOW_FULLSCREEN
     );
-    SDL_Renderer* renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+    if (!window) {
+        log_error("SDL_CreateWindow failed");
+        SDL_Quit();
+        return -1;
+    }
+
+    // جرّب المسرّع أولاً، ثم استخدم الرسم البرمجي إذا لم يدعمه الجهاز.
+    SDL_Renderer* renderer = SDL_CreateRenderer(
+        window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC
+    );
+    if (!renderer) {
+        log_error("Accelerated renderer failed; trying software renderer");
+        SDL_ClearError();
+        renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
+    }
+    if (!renderer) {
+        log_error("Software renderer failed");
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return -1;
+    }
 
     // 2. تحميل إعدادات المستخدم المحفوظة (اللغة، اللون، حجم الأغلفة)
     StoreSettings settings;
