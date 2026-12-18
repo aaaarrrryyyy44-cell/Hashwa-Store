@@ -128,3 +128,10 @@ Resume from “Next batch — Batch 2”. Preserve the requirements above and up
 - Restored src/config.h APP_TITLE_ID, SFO TITLE_ID, SFO CONTENT_ID, GP4 --content-id, and output PKG filename to that exact original identity. No identity was guessed.
 - Kept the new app version at 1.1.0 / SFO 01.02 so the package is intended as an in-place update of the old app. Do not delete the old app before installing the verified-identity package.
 - Identity restoration commits: c98c23b (config), 8032539 (workflow ID), 4232695 (verified CONTENT_ID suffix). A fresh Actions build is required before delivering this PKG.
+## Batch 7 — final package validation (2026-12-18)
+
+- Corrected the per-item asset-count check: two static Arabic labels ending in _title.bmp were being counted as catalogue titles. The check now excludes AR_ui_* while still requiring exactly 210 per-entry titles, card titles, info panels, descriptions, and cinematic BG images. Fix commit: 3bc2d1457ca4cc2dd732e00d3ecfd0e52dd9f0f4.
+- Added tools/validate_package_identity.py and wired it into the build. It checks that APP_TITLE_ID, SFO TITLE_ID, SFO CONTENT_ID, GP4 content ID, and output PKG filename all agree.
+- Final validated build #157, run ID 50346945648, completed successfully. Catalogue validation passed (200 games, 10 apps, 210 unique IDs); package identity validation passed (HSHW00001 / IV0000-HSHW00001_00-HASHWASTORE00001); Arabic/cinematic assets were generated for all 210 entries; inner PFS contains 1,294 files; SFO reports APP_VER/VERSION 01.02.
+- Final artifact: Hashwa-Store-PKG, artifact ID 17248184093, size 243,104,921 bytes, SHA-256 5e79b359e10ecdb46bda675e2ad15b8e168ee0016e208c74870180f612986480. Artifact is attached to Actions run #157 and expires 2027-03-18.
+- Build and package validation are successful. Physical PS4 testing is still pending; do not claim controller, audio, BGFT installation, or display behavior verified on hardware until the user tests the package.
