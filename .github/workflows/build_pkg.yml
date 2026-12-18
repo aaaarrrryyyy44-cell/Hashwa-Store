@@ -45,7 +45,7 @@ jobs:
             "$OO_LIB/crt1.o" \
             build/main.o build/ui.o \
             -o build/eboot.oelf \
-            -lSDL2 -lSceSysmodule -lSceNet -lSceHttp -lScePad -lSceVideoOut -lSceUserService -lkernel -lc -lc++
+            -lSDL2 -lSceAudioOut -lSceSysmodule -lSceNet -lSceHttp -lScePad -lSceVideoOut -lSceUserService -lkernel -lc -lc++
 
           CREATE_FSELF=$(find "$OO_ROOT" -name "create-fself" | head -n 1)
           chmod +x "$CREATE_FSELF"
