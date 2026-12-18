@@ -371,7 +371,7 @@ void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const
     const bool is_app = game.item_type == "app";
     const char* labels[3] = {"BASE GAME", "GAME UPDATE", "DLC / ADD-ONS"};
     const char* arabic_actions[3] = {"ui_action_base", "ui_action_update", "ui_action_dlc"};
-    const int action_count = is_app ? 1 : 3;
+    const int action_count = is_app ? 1 : (game.dlcs.empty() ? 2 : 3);
     for (int i = 0; i < action_count; i++) {
         int ry = my + 335 + i * 105;
         const bool selected = (i == selected_option) || (i == 2 && selected_option >= 2);
@@ -444,6 +444,15 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
             DrawArabicAsset(renderer, status_asset, 170, 485, 900, 72);
         } else {
             DrawText(renderer, 170, 485, download_status.substr(0, 90), 2, {160,210,240,255});
+        }
+        const int package_count = std::min(4, static_cast<int>(downloaded_packages.size()));
+        for (int i = 0; i < package_count; ++i) {
+            DrawText(renderer, 190, 570 + i * 34, downloaded_packages[i].substr(0, 72), 2,
+                     {190,220,245,255});
+        }
+        if (downloaded_packages.empty()) {
+            if (lang == LANG_AR) DrawArabicAsset(renderer, "ui_downloads_empty", 170, 570, 1000, 52);
+            else DrawText(renderer, 190, 570, "NO DOWNLOADED PACKAGES YET", 2, {135,165,195,255});
         }
     } else if (ui.current_tab == 3) {
         DrawRect(renderer, 120, 200, SCREEN_WIDTH - 240, 500, {15, 21, 38, 200}, true);
