@@ -456,6 +456,8 @@ int main(int argc, char* argv[]) {
         startup_log.flush();
     }
     uint32_t previous_pad_buttons = 0;
+    uint32_t pad_direction_started[4] = {};
+    uint32_t pad_direction_last_repeat[4] = {};
 
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     if (SDL_Init(SDL_INIT_VIDEO) < 0) {
@@ -542,7 +544,28 @@ int main(int argc, char* argv[]) {
                 for (const auto& mapping : mappings) {
                     const bool pressed = (pad_data.buttons & mapping.mask) != 0;
                     const bool was_pressed = (previous_pad_buttons & mapping.mask) != 0;
-                    if (pressed && !was_pressed) {
+                    int direction_slot = -1;
+                    if (mapping.mask == ORBIS_PAD_BUTTON_UP) direction_slot = 0;
+                    else if (mapping.mask == ORBIS_PAD_BUTTON_DOWN) direction_slot = 1;
+                    else if (mapping.mask == ORBIS_PAD_BUTTON_LEFT) direction_slot = 2;
+                    else if (mapping.mask == ORBIS_PAD_BUTTON_RIGHT) direction_slot = 3;
+                    bool emit = pressed && !was_pressed;
+                    if (direction_slot >= 0) {
+                        const uint32_t now = SDL_GetTicks();
+                        if (pressed && !was_pressed) {
+                            pad_direction_started[direction_slot] = now;
+                            pad_direction_last_repeat[direction_slot] = now;
+                        } else if (pressed && pad_direction_started[direction_slot] &&
+                                   now - pad_direction_started[direction_slot] >= 230 &&
+                                   now - pad_direction_last_repeat[direction_slot] >= 85) {
+                            emit = true;
+                            pad_direction_last_repeat[direction_slot] = now;
+                        } else if (!pressed) {
+                            pad_direction_started[direction_slot] = 0;
+                            pad_direction_last_repeat[direction_slot] = 0;
+                        }
+                    }
+                    if (emit) {
                         SDL_Event pad_event = {};
                         pad_event.type = SDL_CONTROLLERBUTTONDOWN;
                         pad_event.cbutton.which = 0;
