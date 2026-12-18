@@ -21,7 +21,7 @@ jobs:
           # create-gp4 is distributed separately from the main toolchain archive
           curl -fL "https://github.com/OpenOrbis/create-gp4/releases/latest/download/binaries.tar.gz" -o /tmp/create-gp4.tar.gz
           tar -xzf /tmp/create-gp4.tar.gz -C /opt/oo
-          CREATE_GP4=$(find /opt/oo -type f -name "create-gp4" | head -n 1)
+          CREATE_GP4=$(find /opt/oo -type f -path "*/bin/linux/create-gp4" | head -n 1)
           test -n "$CREATE_GP4" || { echo "Failed to install create-gp4"; exit 1; }
           chmod +x "$CREATE_GP4"
 
