@@ -52,17 +52,21 @@ jobs:
             -L"$OO_LIB" \
             "$OO_LIB/crt1.o" \
             build/main.o build/ui.o \
-            -o build/eboot.oelf \
+            -o build/eboot.elf \
             -lSDL2 -lSceAudioOut -lSceSysmodule -lSceNet -lSceHttp -lScePad -lSceVideoOut -lSceUserService -lkernel -lc -lc++
 
           CREATE_FSELF=$(find "$OO_ROOT" -name "create-fself" | head -n 1)
           chmod +x "$CREATE_FSELF"
-          "$CREATE_FSELF" -in=build/eboot.oelf --out=build/eboot.bin --eboot=build/eboot.bin
+          "$CREATE_FSELF" -in=build/eboot.elf --out=build/eboot.oelf --eboot=build/eboot.bin --paid 0x3800000000000011
 
       - name: Make PKG
         run: |
           python3 -c 'import zlib,struct;r=b"".join(b"\x00"+b"\x00\x70\xd1"*512 for _ in range(512));c=lambda t,d:struct.pack("!I",len(d))+t+d+struct.pack("!I",zlib.crc32(t+d)&0xffffffff);open("build/sce_sys/icon0.png","wb").write(b"\x89PNG\r\n\x1a\n"+c(b"IHDR",struct.pack("!IIBBBBB",512,512,8,2,0,0,0))+c(b"IDAT",zlib.compress(r))+c(b"IEND",b""))'
           /tmp/pkg/PkgTool.Core sfo_new build/sce_sys/param.sfo
+          /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo APP_TYPE --type Integer --maxsize 4 --value 1
+          /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo ATTRIBUTE --type Integer --maxsize 4 --value 0
+          /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo DOWNLOAD_DATA_SIZE --type Integer --maxsize 4 --value 0
+          /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo SYSTEM_VER --type Integer --maxsize 4 --value 0
           /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo TITLE_ID --type Utf8 --maxsize 12 --value HSHW00001
           /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo TITLE --type Utf8 --maxsize 128 --value "Hashwa Store"
           /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo CONTENT_ID --type Utf8 --maxsize 48 --value "IV0000-HSHW00001_00-HASHWASTORE00001"
