@@ -98,3 +98,6 @@ Resume from “Next batch — Batch 2”. Preserve the requirements above and up
 - Aligned APP_TITLE_ID in src/config.h with the currently packaged HSHW00002 identity.
 - Commits: ba75d9b (10-item grid), 76d1d65 (SDL input initialization), 1f7644a (title ID consistency).
 - Next: build and inspect a fresh artifact; then continue the controller investigation and visual redesign. Do not claim the controller is fixed until the user tests it on PS4. The current UI remains a basic SDL-rendered interface and is not yet the final requested professional design.
+
+- Follow-up controller investigation found that this PS4 SDL port should not rely on SDL GameController discovery alone. Added native ScePad initialization using the initial PS4 user, opened the standard controller, polled its real button bitmask each frame, and translated Cross/Circle/Square/Triangle, shoulders, D-pad, and Options into the UI's existing SDL button events. Added pad/user-service cleanup and D-pad up/down navigation for the two-row grid.
+- Native input implementation commit: 09e3957; vertical grid navigation commit: 0391b65. These compile/runtime changes are pending Actions validation and physical DualShock 4 testing.
