@@ -435,13 +435,13 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
             DrawArabicAsset(renderer, "ui_settings_language", 170, 405, 1120, 72);
             DrawArabicAsset(renderer, "ui_settings_theme", 170, 485, 1120, 72);
             DrawArabicAsset(renderer, "ui_settings_controls", 170, 560, 1500, 72);
-            DrawText(renderer, 170, 650, "ABD ALMJEED AJEAN 506", 3, {0,242,254,255});
+            DrawText(renderer, 170, 650, "ABDALMJEED AJEAN 506", 3, {0,242,254,255});
         } else {
             DrawText(renderer, 170, 250, "SETTINGS", 4, {255,255,255,255});
             DrawText(renderer, 170, 330, "DPAD LEFT / RIGHT : COVER SIZE", 3, {220,225,240,255});
             DrawText(renderer, 170, 405, "Y BUTTON : SWITCH LANGUAGE", 3, {220,225,240,255});
             DrawText(renderer, 170, 480, "X BUTTON : CHANGE THEME COLOR", 3, {220,225,240,255});
-            DrawText(renderer, 170, 650, "ABD ALMJEED AJEAN 506", 3, {0,242,254,255});
+            DrawText(renderer, 170, 650, "ABDALMJEED AJEAN 506", 3, {0,242,254,255});
         }
     }
 
