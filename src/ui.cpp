@@ -218,12 +218,18 @@ void RenderTopBar(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& t
 }
 
 
-static void RenderSearchPanel(SDL_Renderer* renderer, const StoreUI& ui) {
+static void RenderSearchPanel(SDL_Renderer* renderer, const StoreUI& ui, Language lang) {
     const int x = 120, y = 128, w = SCREEN_WIDTH - 240, h = 48;
     DrawRect(renderer, x, y, w, h, {8, 14, 28, 225}, true);
     DrawRect(renderer, x, y, w, h, ui.search_active ? SDL_Color{0, 242, 254, 230} : SDL_Color{255,255,255,55}, false);
-    DrawText(renderer, x + 18, y + 17, "SEARCH / GAME TITLE / CUSA ID:", 2, {125,210,245,255});
-    DrawText(renderer, x + 590, y + 15, ui.search_query.empty() ? "PRESS OPTIONS TO SEARCH" : ui.search_query, 2, {255,255,255,255});
+    if (lang == LANG_AR) {
+        DrawArabicAsset(renderer, "ui_search_title", x + 12, y + 4, 500, 40);
+        DrawArabicAsset(renderer, "ui_search_hint", x + 540, y + 4, 420, 40);
+    } else {
+        DrawText(renderer, x + 18, y + 17, "SEARCH / GAME TITLE / CUSA ID:", 2, {125,210,245,255});
+        DrawText(renderer, x + 590, y + 15, ui.search_query.empty() ? "PRESS OPTIONS TO SEARCH" : ui.search_query, 2, {255,255,255,255});
+    }
+    if (!ui.search_query.empty()) DrawText(renderer, x + 1010, y + 15, ui.search_query, 2, {255,255,255,255});
 
     if (!ui.search_active) return;
     DrawRect(renderer, 130, 690, SCREEN_WIDTH - 260, 310, {3, 7, 16, 245}, true);
@@ -246,7 +252,8 @@ static void RenderSearchPanel(SDL_Renderer* renderer, const StoreUI& ui) {
                  selected ? SDL_Color{0, 242, 254, 255} : SDL_Color{255,255,255,55}, false);
         DrawText(renderer, kx + 18, ky + 18, keys[i], 2, {255,255,255,255});
     }
-    DrawText(renderer, 190, 970, "CROSS: TYPE   CIRCLE: BACKSPACE   OPTIONS: DONE", 2, {155,205,235,255});
+    if (lang == LANG_AR) DrawArabicAsset(renderer, "ui_search_note", 190, 965, 1100, 38);
+    else DrawText(renderer, 190, 970, "CROSS: TYPE   CIRCLE: BACKSPACE   OPTIONS: DONE", 2, {155,205,235,255});
 }
 
 // رسم شبكة الألعاب الاحترافية ببطاقات زجاجية وتوهج نيون
@@ -399,7 +406,7 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
     RenderTopBar(renderer, ui, theme, lang);
 
     if (ui.current_tab == 0 || ui.current_tab == 1) {
-        RenderSearchPanel(renderer, ui);
+        RenderSearchPanel(renderer, ui, lang);
         RenderGamesGrid(renderer, ui, theme, cover_size, active_items, lang);
     } else if (ui.current_tab == 2) {
         DrawRect(renderer, 120, 200, SCREEN_WIDTH - 240, 500, {15, 21, 38, 200}, true);
