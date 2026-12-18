@@ -69,15 +69,25 @@ int main(int argc, char* argv[]) {
         }
     };
 
-    // ابدأ بالفيديو فقط؛ فشل تهيئة يد التحكم لا ينبغي أن يمنع فتح المتجر.
+    // ابدأ بالفيديو، ثم فعّل نظام يد التحكم.
     if (SDL_Init(SDL_INIT_VIDEO) < 0) {
         log_error("SDL_Init video failed");
         return -1;
     }
 
-    // يد التحكم اختيارية، ونكمل التشغيل حتى لو لم تتوفر.
+    // فعّل أحداث أيدي التحكم وافتح أول يد متوافقة، بدلاً من الاكتفاء بتهيئة النظام.
+    SDL_GameController* controller = nullptr;
     if (SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) < 0) {
         log_error("SDL gamecontroller unavailable");
+    } else {
+        SDL_GameControllerEventState(SDL_ENABLE);
+        for (int i = 0; i < SDL_NumJoysticks(); ++i) {
+            if (SDL_IsGameController(i)) {
+                controller = SDL_GameControllerOpen(i);
+                if (controller) break;
+            }
+        }
+        if (!controller) log_error("No SDL game controller detected at startup");
     }
 
     SDL_Window* window = SDL_CreateWindow(
@@ -125,6 +135,15 @@ int main(int argc, char* argv[]) {
             if (event.type == SDL_QUIT) {
                 running = false;
             }
+            if (event.type == SDL_CONTROLLERDEVICEADDED && !controller) {
+                controller = SDL_GameControllerOpen(event.cdevice.which);
+                if (!controller) log_error("Could not open connected game controller");
+            }
+            if (event.type == SDL_CONTROLLERDEVICEREMOVED && controller &&
+                event.cdevice.which == SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller))) {
+                SDL_GameControllerClose(controller);
+                controller = nullptr;
+            }
             if (event.type == SDL_CONTROLLERBUTTONDOWN) {
                 switch (event.cbutton.button) {
                     case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: // زر L1 للتنقل بين التبويبات
@@ -139,8 +158,11 @@ int main(int argc, char* argv[]) {
                     case SDL_CONTROLLER_BUTTON_DPAD_LEFT: // التصفح الأفقي يساراً
                         if (ui.current_tab == 0 && ui.selected_game_idx > 0) ui.selected_game_idx--;
                         break;
-                    case SDL_CONTROLLER_BUTTON_A: // زر X للتأكيد أو حفظ الإعدادات
-                        if (ui.current_tab == 2) {
+                    case SDL_CONTROLLER_BUTTON_A: // زر X للتأكيد وفتح تفاصيل التطبيق
+                        if (ui.current_tab == 0) {
+                            ui.show_game_modal = true;
+                            ui.modal_option_idx = 0;
+                        } else if (ui.current_tab == 2 && !settings.themes.empty()) {
                             settings.theme_index = (settings.theme_index + 1) % settings.themes.size();
                             settings.Save();
                         }
@@ -165,6 +187,7 @@ int main(int argc, char* argv[]) {
 
     // تنظيف الموارد عند الإغلاق
     settings.Save();
+    if (controller) SDL_GameControllerClose(controller);
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     SDL_Quit();
