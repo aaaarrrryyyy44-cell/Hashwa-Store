@@ -13,7 +13,7 @@
 
 class StoreSettings {
 public:
-    Language current_lang = LANG_AR;        // اللغة الافتراضية: العربية
+    Language current_lang = LANG_EN;        // English is the default language.
     int theme_index = 0;                    // اللون الافتراضي: أزرق بلاي ستيشن
     CoverSize cover_size = COVER_MEDIUM;    // الحجم الافتراضي للأغلفة: متوسط
     std::vector<ThemeColor> themes;
@@ -55,7 +55,8 @@ public:
         if (file.is_open()) {
             int lang_val = 0, t_idx = 0, c_size = 1;
             file >> lang_val >> t_idx >> c_size;
-            current_lang = (lang_val == 1) ? LANG_EN : LANG_AR;
+            // Ignore legacy saved Arabic preference: English is the product default.
+            current_lang = LANG_EN;
             if (t_idx >= 0 && t_idx < (int)themes.size()) theme_index = t_idx;
             if (c_size >= 0 && c_size <= 2) cover_size = (CoverSize)c_size;
             file.close();
