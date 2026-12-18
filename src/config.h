@@ -6,7 +6,7 @@
 #define APP_NAME_EN     "Hashwa Store"
 #define APP_NAME_AR     "مكتبة حشوه"
 #define APP_VERSION     "1.2.0"
-#define APP_VER_CODE    3
+#define APP_VER_CODE    4
 
 // روابط السيرفر السحابي الخاصة بحسابك
 #define URL_GAMES_JSON   "https://raw.githubusercontent.com/aaaarrrryyyy44-cell/Hashwa-Store/main/server/games.json"
