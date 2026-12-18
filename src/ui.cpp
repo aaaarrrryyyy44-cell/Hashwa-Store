@@ -229,7 +229,8 @@ static void RenderSearchPanel(SDL_Renderer* renderer, const StoreUI& ui, Languag
         DrawText(renderer, x + 18, y + 17, "SEARCH / GAME TITLE / CUSA ID:", 2, {125,210,245,255});
         DrawText(renderer, x + 590, y + 15, ui.search_query.empty() ? "PRESS OPTIONS TO SEARCH" : ui.search_query, 2, {255,255,255,255});
     }
-    if (!ui.search_query.empty()) DrawText(renderer, x + 1010, y + 15, ui.search_query, 2, {255,255,255,255});
+    if (lang == LANG_AR && !ui.search_query.empty())
+        DrawText(renderer, x + 1010, y + 15, ui.search_query, 2, {255,255,255,255});
 
     if (!ui.search_active) return;
     DrawRect(renderer, 130, 690, SCREEN_WIDTH - 260, 310, {3, 7, 16, 245}, true);
