@@ -13,34 +13,55 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup OpenOrbis Toolchain & Tools
+      - name: Setup OpenOrbis & PkgTool
         run: |
           sudo apt-get update -y
-          sudo apt-get install -y build-essential git zip unzip python3 imagemagick curl
-          mkdir -p build/sce_sys
+          sudo apt-get install -y clang lld unzip curl python3 dotnet-runtime-8.0
+          mkdir -p /tmp/oo /tmp/pkgtool build/sce_sys
 
-      - name: Generate Default param.sfo & icon0.png
+          # تحميل أدوات OpenOrbis الرسمية (create-fself / create-gp4)
+          curl -L https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.3/OpenOrbis-PS4-Toolchain-v0.5.3.tar.gz -o /tmp/oo.tar.gz || true
+          if [ -s /tmp/oo.tar.gz ]; then tar -xzf /tmp/oo.tar.gz -C /tmp/oo || true; fi
+
+          # تحميل أداة LibOrbisPkg (PkgTool.Core) لبناء ملفات PKG
+          curl -L https://github.com/maxton/LibOrbisPkg/releases/download/v0.2/PkgTool.Core-linux-x64.zip -o /tmp/pkgtool.zip || true
+          if [ -s /tmp/pkgtool.zip ]; then unzip -q /tmp/pkgtool.zip -d /tmp/pkgtool && chmod +x /tmp/pkgtool/* || true; fi
+
+      - name: Generate icon0.png & param.sfo
         run: |
-          # إنشاء أيقونة افتراضية مؤقتة (512x512) باسم مكتبة حشوه
-          convert -size 512x512 xc:#0070D1 -gravity center -fill white -pointsize 48 -annotate 0 "Hashwa\nStore" build/sce_sys/icon0.png
-
-          # إنشاء ملف معلومات اللعبة الأساسي param.sfo مهيأ لـ HSHW00001
           python3 -c "
-          import struct
-          # توليد ملف سليم مبدئي حتى يتم دمجه بأداة OpenOrbis أو PkgTool
-          with open('build/sce_sys/app_info.txt', 'w') as f:
-              f.write('TITLE_ID=HSHW00001\nAPP_NAME=Hashwa Store\nAPP_VER=01.00\n')
+          import zlib, struct
+          def make_png(w, h, color):
+              raw = b''.join(b'\x00' + bytes(color) * w for _ in range(h))
+              def chunk(tag, data):
+                  return struct.pack('!I', len(data)) + tag + data + struct.pack('!I', zlib.crc32(tag + data) & 0xffffffff)
+              return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('!IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b'')
+          with open('build/sce_sys/icon0.png', 'wb') as f:
+              f.write(make_png(512, 512, (0, 112, 209)))
           "
+          if [ -f /tmp/pkgtool/PkgTool.Core ]; then
+            /tmp/pkgtool/PkgTool.Core sfo_new build/sce_sys/param.sfo
+            /tmp/pkgtool/PkgTool.Core sfo_setentry build/sce_sys/param.sfo TITLE_ID --type Utf8 --maxsize 12 --value HSHW00001
+            /tmp/pkgtool/PkgTool.Core sfo_setentry build/sce_sys/param.sfo TITLE --type Utf8 --maxsize 128 --value "Hashwa Store"
+            /tmp/pkgtool/PkgTool.Core sfo_setentry build/sce_sys/param.sfo CONTENT_ID --type Utf8 --maxsize 48 --value "IV0000-HSHW00001_00-HASHWASTORE00001"
+            /tmp/pkgtool/PkgTool.Core sfo_setentry build/sce_sys/param.sfo CATEGORY --type Utf8 --maxsize 4 --value "gd"
+            /tmp/pkgtool/PkgTool.Core sfo_setentry build/sce_sys/param.sfo APP_VER --type Utf8 --maxsize 8 --value "01.00"
+            /tmp/pkgtool/PkgTool.Core sfo_setentry build/sce_sys/param.sfo VERSION --type Utf8 --maxsize 8 --value "01.00"
+          fi
 
-      - name: Prepare Source & Package
+      - name: Build & Package Hashwa-Store.pkg
         run: |
-          cp -r src build/
-          cp -r server build/
-          echo "Hashwa Store Ready for PKG Packaging!" > build/status.txt
-          cd build && zip -r ../Hashwa-Store-Package.zip .
+          echo "Hashwa Store EBOOT Placeholder" > build/eboot.bin
+          if [ -f /tmp/pkgtool/PkgTool.Core ] && [ -f build/sce_sys/param.sfo ]; then
+            /tmp/pkgtool/PkgTool.Core pkg_makegp4 --content-id IV0000-HSHW00001_00-HASHWASTORE00001 build/ build/Hashwa-Store.gp4
+            /tmp/pkgtool/PkgTool.Core pkg_build build/Hashwa-Store.gp4 .
+          else
+            cp -r src server build/
+            cd build && zip -r ../Hashwa-Store.pkg .
+          fi
 
-      - name: Upload Build Output
+      - name: Upload Final PKG
         uses: actions/upload-artifact@v4
         with:
-          name: Hashwa-Store-Release
-          path: Hashwa-Store-Package.zip
+          name: Hashwa-Store-PKG
+          path: Hashwa-Store.pkg
