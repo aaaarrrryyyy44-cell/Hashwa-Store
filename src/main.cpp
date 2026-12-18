@@ -1,5 +1,6 @@
 #include <SDL2/SDL.h>
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <orbis/libkernel.h>
 #include <orbis/Net.h>
@@ -488,6 +489,9 @@ int main(int argc, char* argv[]) {
     settings.Load();
 
     StoreUI ui;
+    std::string cached_search_query;
+    std::vector<GameItem> filtered_games = games;
+    std::vector<GameItem> filtered_apps = apps;
     bool running = true;
     SDL_Event event;
 
@@ -527,6 +531,12 @@ int main(int argc, char* argv[]) {
                 previous_pad_buttons = pad_data.buttons;
             }
         }
+        if (cached_search_query != ui.search_query) {
+            filtered_games = FilterCatalog(games, ui.search_query);
+            filtered_apps = FilterCatalog(apps, ui.search_query);
+            cached_search_query = ui.search_query;
+            ui.selected_game_idx = 0;
+        }
         StoreStrings strings = GetStrings(settings.current_lang);
         ThemeColor active_theme = settings.GetActiveTheme();
 
@@ -536,7 +546,37 @@ int main(int argc, char* argv[]) {
             }
             if (event.type == SDL_CONTROLLERBUTTONDOWN) {
                 PlayUiTone(event.cbutton.button == SDL_CONTROLLER_BUTTON_A ? 880 : (event.cbutton.button == SDL_CONTROLLER_BUTTON_B ? 420 : 680), 34);
-                const std::vector<GameItem>& active_items = (ui.current_tab == 1) ? apps : games;
+                if (ui.search_active) {
+                    switch (event.cbutton.button) {
+                        case SDL_CONTROLLER_BUTTON_DPAD_LEFT: ui.search_key_idx = (ui.search_key_idx + 39) % 40; break;
+                        case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: ui.search_key_idx = (ui.search_key_idx + 1) % 40; break;
+                        case SDL_CONTROLLER_BUTTON_DPAD_UP: ui.search_key_idx = (ui.search_key_idx + 30) % 40; break;
+                        case SDL_CONTROLLER_BUTTON_DPAD_DOWN: ui.search_key_idx = (ui.search_key_idx + 10) % 40; break;
+                        case SDL_CONTROLLER_BUTTON_A: {
+                            if (ui.search_key_idx == 37) {
+                                if (!ui.search_query.empty()) ui.search_query.pop_back();
+                            } else if (ui.search_key_idx == 38) {
+                                ui.search_query.clear();
+                            } else if (ui.search_key_idx == 39) {
+                                ui.search_active = false;
+                            } else {
+                                const char key = SearchKeyValue(ui.search_key_idx);
+                                if (key) ui.search_query.push_back(key);
+                            }
+                            break;
+                        }
+                        case SDL_CONTROLLER_BUTTON_B:
+                            if (!ui.search_query.empty()) ui.search_query.pop_back();
+                            else ui.search_active = false;
+                            break;
+                        case SDL_CONTROLLER_BUTTON_START:
+                            ui.search_active = false;
+                            break;
+                        default: break;
+                    }
+                    continue;
+                }
+                const std::vector<GameItem>& active_items = (ui.current_tab == 1) ? filtered_apps : filtered_games;
                 const int game_count = static_cast<int>(active_items.size());
                 switch (event.cbutton.button) {
                     case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:
@@ -566,6 +606,12 @@ int main(int argc, char* argv[]) {
                             ui.modal_option_idx = (ui.modal_option_idx + option_count - 1) % option_count;
                         } else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0) ui.selected_game_idx = (ui.selected_game_idx + game_count - 1) % game_count;
                         else if (ui.current_tab == 3) settings.cover_size = (settings.cover_size == COVER_SMALL) ? COVER_LARGE : static_cast<CoverSize>(static_cast<int>(settings.cover_size) - 1);
+                        break;
+                    case SDL_CONTROLLER_BUTTON_START:
+                        if (ui.current_tab == 0 || ui.current_tab == 1) {
+                            ui.search_active = true;
+                            ui.search_key_idx = 0;
+                        }
                         break;
                     case SDL_CONTROLLER_BUTTON_X:
                         if (ui.current_tab == 3 && !settings.themes.empty()) {
@@ -621,14 +667,15 @@ int main(int argc, char* argv[]) {
         SDL_RenderClear(renderer);
 
         // رسم الواجهة الرسومية كاملة (الشريط العلوي + بطاقات الألعاب + القوائم)
-        const std::vector<GameItem>& active_items = (ui.current_tab == 1) ? apps : games;
+        const std::vector<GameItem>& active_items = (ui.current_tab == 1) ? filtered_apps : filtered_games;
         if (!active_items.empty() && ui.selected_game_idx >= static_cast<int>(active_items.size())) ui.selected_game_idx = 0;
         if (active_items.empty()) ui.selected_game_idx = 0;
         const std::vector<std::string> downloaded_packages = (ui.current_tab == 2) ? ListDownloadedPackages() : std::vector<std::string>();
-        RenderStoreUI(renderer, ui, active_theme, settings.cover_size, games, apps, settings.current_lang, GetDownloadStatus(), downloaded_packages);
+        RenderStoreUI(renderer, ui, active_theme, settings.cover_size, filtered_games, filtered_apps, settings.current_lang, GetDownloadStatus(), downloaded_packages);
 
         // تحديث الشاشة
         SDL_RenderPresent(renderer);
+        SDL_Delay(1); // Yield a tiny slice to the system without adding visible input latency.
     }
 
     // تنظيف الموارد عند الإغلاق
