@@ -1,6 +1,6 @@
 {
   "store_name": "مكتبة حشوه",
-  "store_version": "1.0.1",
+  "store_version": "1.0.2",
   "last_updated": "2026-12-18",
   "games": [
     {
@@ -36,6 +36,90 @@
       "version": "1.0",
       "cover_url": "https://store.brewology.com/v2/shots/ps4/424/icon-6fa744d98601.png",
       "base_pkg_url": "https://store.brewology.com/dl/6321/IV0000-OFTP00000_00-FTPINSTALLR00000.pkg",
+      "update_pkg_url": "",
+      "dlc_list": []
+    },
+    {
+      "id": "PLTB00000",
+      "title_ar": "يوتيوب معدل بدون إعلانات (Playtube)",
+      "title_en": "Playtube",
+      "category": "فيديو وترفيه",
+      "size": "51.4 MB",
+      "version": "1.6.0",
+      "cover_url": "https://raw.githubusercontent.com/LowganDev/PlaytubePS4/main/resources/ps4/sce_sys/icon0.png",
+      "base_pkg_url": "https://store.brewology.com/dl/30668/IV0001-PLTB00000_00-PLTB000000100000.pkg",
+      "update_pkg_url": "",
+      "dlc_list": []
+    },
+    {
+      "id": "PLFN00000",
+      "title_ar": "مشغل أفلام ومسلسلات Jellyfin (Playfin)",
+      "title_en": "Playfin",
+      "category": "فيديو وترفيه",
+      "size": "54.4 MB",
+      "version": "2.5.1",
+      "cover_url": "https://raw.githubusercontent.com/LowganDev/PlayfinPS4/main/resources/ps4/sce_sys/icon0.png",
+      "base_pkg_url": "https://store.brewology.com/dl/30673/IV0001-PLFN00000_00-PLFN000000100000.pkg",
+      "update_pkg_url": "",
+      "dlc_list": []
+    },
+    {
+      "id": "SFIN00000",
+      "title_ar": "مشغل وسائط Jellyfin (Switchfin)",
+      "title_en": "Switchfin",
+      "category": "فيديو وترفيه",
+      "size": "55.9 MB",
+      "version": "0.9.6",
+      "cover_url": "https://raw.githubusercontent.com/dragonflylee/switchfin/main/app/platform/ps4/sce_sys/icon0.png",
+      "base_pkg_url": "https://store.brewology.com/dl/27896/IV0001-SFIN00000_00-SFIN000000009600.pkg",
+      "update_pkg_url": "",
+      "dlc_list": []
+    },
+    {
+      "id": "FPKP00001",
+      "title_ar": "متجر تنزيل وتثبيت تطبيقات الهومبرو (FPKGi+)",
+      "title_en": "FPKGi+",
+      "category": "متاجر وأدوات",
+      "size": "44.9 MB",
+      "version": "1.07",
+      "cover_url": "https://raw.githubusercontent.com/jw-notes/FPKGiPLUS-PS4/main/assets/icon0.png",
+      "base_pkg_url": "https://store.brewology.com/dl/30775/IV0000-FPKP00001_00-FPKGIPLUS0000000.pkg",
+      "update_pkg_url": "",
+      "dlc_list": []
+    },
+    {
+      "id": "BTAD00001",
+      "title_ar": "تشغيل صوت البلايستيشن على سماعات بلوتوث (BTAudio4)",
+      "title_en": "BTAudio4",
+      "category": "صوت وأدوات",
+      "size": "6.3 MB",
+      "version": "2.0.1",
+      "cover_url": "https://raw.githubusercontent.com/alexutzusoft/btaudio4/main/src/assets/art/logo.svg",
+      "base_pkg_url": "https://store.brewology.com/dl/29551/BTAudio4-2.0.1.pkg",
+      "update_pkg_url": "",
+      "dlc_list": []
+    },
+    {
+      "id": "PS4WEBAUDIO",
+      "title_ar": "بث صوت البلايستيشن إلى الجوال أو الكمبيوتر (PS4 Web Audio)",
+      "title_en": "PS4 Web Audio",
+      "category": "صوت وأدوات",
+      "size": "6.3 MB",
+      "version": "1.1.1",
+      "cover_url": "https://raw.githubusercontent.com/vypr/ps4-web-audio/main/assets/icon0.png",
+      "base_pkg_url": "https://store.brewology.com/dl/16458/PS4-Web-Audio.pkg",
+      "update_pkg_url": "",
+      "dlc_list": []
+    },
+    {
+      "id": "RPIN00001",
+      "title_ar": "تثبيت ملفات PKG عن بُعد من الجوال (Remote PKG Installer NextGen)",
+      "title_en": "Remote PKG Installer NextGen",
+      "category": "أدوات وتثبيت",
+      "size": "6.3 MB",
+      "version": "0.0.10",
+      "cover_url": "https://raw.githubusercontent.com/AldySan/ps4_remote_pkg_installer_nextgen/main/sce_sys/icon0.png",
+      "base_pkg_url": "https://store.brewology.com/dl/19282/RemotePkgInstallerNextGen-0.0.10.pkg",
       "update_pkg_url": "",
       "dlc_list": []
     }
