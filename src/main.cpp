@@ -138,9 +138,13 @@ int main(int argc, char* argv[]) {
             startup_log << "Catalog HTTP fetch: " << (catalog_reachable ? "OK" : "FAILED") << std::endl;
             startup_log.flush();
         }
-        if (catalog_reachable) {
+    }
+
+    // Always try the last saved catalog, even when the network is offline.
+    {
+        std::ifstream catalog_file("/data/HashwaStore/games.json");
+        if (catalog_file.is_open()) {
             try {
-                std::ifstream catalog_file("/data/HashwaStore/games.json");
                 nlohmann::json catalog;
                 catalog_file >> catalog;
                 if (catalog.contains("games") && catalog["games"].is_array()) {
@@ -160,7 +164,7 @@ int main(int argc, char* argv[]) {
                     }
                 }
                 if (startup_log.is_open()) {
-                    startup_log << "Catalog parsed: " << games.size() << " entries" << std::endl;
+                    startup_log << "Catalog parsed from local cache: " << games.size() << " entries" << std::endl;
                     startup_log.flush();
                 }
             } catch (const std::exception& e) {
@@ -170,6 +174,9 @@ int main(int argc, char* argv[]) {
                 }
                 games.clear();
             }
+        } else if (startup_log.is_open()) {
+            startup_log << "No cached catalog available" << std::endl;
+            startup_log.flush();
         }
     }
 
@@ -262,18 +269,14 @@ int main(int argc, char* argv[]) {
                         ui.show_game_modal = false;
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
-                        if (ui.show_game_modal) {
-                            ui.modal_option_idx = (ui.modal_option_idx + 1) % 2;
-                        } else if (ui.current_tab == 0 && game_count > 0) {
-                            ui.selected_game_idx = (ui.selected_game_idx + 1) % game_count;
-                        }
+                        if (ui.show_game_modal) ui.modal_option_idx = (ui.modal_option_idx + 1) % 2;
+                        else if (ui.current_tab == 0 && game_count > 0) ui.selected_game_idx = (ui.selected_game_idx + 1) % game_count;
+                        else if (ui.current_tab == 2) settings.cover_size = (settings.cover_size == COVER_LARGE) ? COVER_SMALL : static_cast<CoverSize>(static_cast<int>(settings.cover_size) + 1);
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
-                        if (ui.show_game_modal) {
-                            ui.modal_option_idx = (ui.modal_option_idx + 1) % 2;
-                        } else if (ui.current_tab == 0 && game_count > 0) {
-                            ui.selected_game_idx = (ui.selected_game_idx + game_count - 1) % game_count;
-                        }
+                        if (ui.show_game_modal) ui.modal_option_idx = (ui.modal_option_idx + 1) % 2;
+                        else if (ui.current_tab == 0 && game_count > 0) ui.selected_game_idx = (ui.selected_game_idx + game_count - 1) % game_count;
+                        else if (ui.current_tab == 2) settings.cover_size = (settings.cover_size == COVER_SMALL) ? COVER_LARGE : static_cast<CoverSize>(static_cast<int>(settings.cover_size) - 1);
                         break;
                     case SDL_CONTROLLER_BUTTON_A:
                         if (ui.show_game_modal && game_count > 0 && ui.selected_game_idx < game_count) {
@@ -303,6 +306,9 @@ int main(int argc, char* argv[]) {
                             settings.theme_index = (settings.theme_index + 1) % settings.themes.size();
                             settings.Save();
                         }
+                        break;
+                    case SDL_CONTROLLER_BUTTON_Y:
+                        if (ui.current_tab == 2) { settings.current_lang = (settings.current_lang == LANG_AR) ? LANG_EN : LANG_AR; settings.Save(); }
                         break;
                     case SDL_CONTROLLER_BUTTON_B:
                         if (ui.show_game_modal) ui.show_game_modal = false;
