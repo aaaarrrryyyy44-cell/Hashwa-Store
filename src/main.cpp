@@ -17,6 +17,7 @@
 #include <cstdlib>
 #include <pthread.h>
 #include <sys/stat.h>
+#include <dirent.h>
 #include "json.hpp"
 #include "config.h"
 #include "lang.h"
@@ -24,7 +25,7 @@
 #include "settings.h"
 
 // تعريف الدالة الموجودة في ui.cpp
-void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games, const std::vector<GameItem>& apps, Language lang, const std::string& download_status);
+void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games, const std::vector<GameItem>& apps, Language lang, const std::string& download_status, const std::vector<std::string>& downloaded_packages);
 
 
 extern "C" {
@@ -299,6 +300,27 @@ static bool StartDownloadAndInstall(const std::string& url, const std::string& p
     return true;
 }
 
+
+
+static std::vector<std::string> ListDownloadedPackages() {
+    std::vector<std::string> packages;
+    DIR* directory = opendir("/data/HashwaStore/downloads");
+    if (!directory) return packages;
+    struct dirent* entry = nullptr;
+    while ((entry = readdir(directory)) != nullptr && packages.size() < 4) {
+        const std::string name = entry->d_name;
+        if (name.size() < 5 || name.substr(name.size() - 4) != ".pkg") continue;
+        const std::string path = std::string("/data/HashwaStore/downloads/") + name;
+        struct stat info = {};
+        if (stat(path.c_str(), &info) != 0 || info.st_size <= 0) continue;
+        char line[220];
+        std::snprintf(line, sizeof(line), "%s  |  %.1f MB", name.c_str(),
+                      static_cast<double>(info.st_size) / (1024.0 * 1024.0));
+        packages.push_back(line);
+    }
+    closedir(directory);
+    return packages;
+}
 
 int main(int argc, char* argv[]) {
     // سجل تشخيصي لمعرفة سبب توقف التطبيق على الجهاز الحقيقي.
@@ -618,7 +640,8 @@ int main(int argc, char* argv[]) {
         const std::vector<GameItem>& active_items = (ui.current_tab == 1) ? apps : games;
         if (!active_items.empty() && ui.selected_game_idx >= static_cast<int>(active_items.size())) ui.selected_game_idx = 0;
         if (active_items.empty()) ui.selected_game_idx = 0;
-        RenderStoreUI(renderer, ui, active_theme, settings.cover_size, games, apps, settings.current_lang, GetDownloadStatus());
+        const std::vector<std::string> downloaded_packages = (ui.current_tab == 2) ? ListDownloadedPackages() : std::vector<std::string>();
+        RenderStoreUI(renderer, ui, active_theme, settings.cover_size, games, apps, settings.current_lang, GetDownloadStatus(), downloaded_packages);
 
         // تحديث الشاشة
         SDL_RenderPresent(renderer);
