@@ -67,7 +67,7 @@ jobs:
           /tmp/arabic-env/bin/python tools/generate_arabic_assets.py server/games.json build/assets
           test -s build/json.hpp
           EXPECTED_COVERS=$(python3 -c 'import json; print(len(json.load(open("server/games.json", encoding="utf-8"))["games"]))')
-          ACTUAL_COVERS=$(find build/assets -maxdepth 1 -name '*.bmp' ! -name 'AR_*' | wc -l)
+          ACTUAL_COVERS=$(find build/assets -maxdepth 1 -name '*.bmp' ! -name 'AR_*' ! -name 'BG_*' | wc -l)
           test "$ACTUAL_COVERS" -eq "$EXPECTED_COVERS"
 
           curl -fL "https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz" -o /tmp/oo.tar.gz
