@@ -143,6 +143,7 @@ int main(int argc, char* argv[]) {
     // Always try the last saved catalog, even when the network is offline.
     {
         std::ifstream catalog_file("/data/HashwaStore/games.json");
+        if (!catalog_file.is_open()) catalog_file.open("/app0/server/games.json");
         if (catalog_file.is_open()) {
             try {
                 nlohmann::json catalog;
