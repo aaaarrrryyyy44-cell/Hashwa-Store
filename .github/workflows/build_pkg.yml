@@ -2,6 +2,8 @@ name: Build PS4 PKG
 on:
   push:
     branches: [ "main", "fix/**" ]
+  pull_request:
+    branches: [ "main" ]
   workflow_dispatch:
 jobs:
   build:
