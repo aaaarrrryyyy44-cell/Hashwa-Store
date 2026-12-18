@@ -64,7 +64,7 @@ labels = {
     "action_app":"تنزيل التطبيق", "action_base":"تنزيل اللعبة الأساسية",
     "action_update":"تنزيل تحديث اللعبة", "action_dlc":"الإضافات والمحتويات",
     "available":"الرابط متوفر", "not_listed":"لا يوجد رابط",
-    "footer_select":"× تحديد", "footer_back":"○ رجوع", "footer_tabs":"L1 / R1 الأقسام",
+    "footer_select":"× تحديد", "footer_back":"○ رجوع", "footer_tabs":"L1 / R1 الأقسام", "status_ready":"جاهز", "status_downloading":"جارٍ التنزيل", "status_downloaded":"اكتمل التنزيل", "status_failed":"فشل التنزيل",
 }
 for key, value in labels.items():
     save_text("AR_ui_" + key, value, 900, 72, 34, 1)
