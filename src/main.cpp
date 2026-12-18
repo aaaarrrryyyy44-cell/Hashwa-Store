@@ -380,11 +380,22 @@ int main(int argc, char* argv[]) {
     }
     std::vector<GameItem> games, apps;
     if (network_ready) {
-        const bool catalog_reachable = HttpDownloadFile(
-            URL_GAMES_JSON, "/data/HashwaStore/games.json"
-        );
+        const std::string pending_catalog = "/data/HashwaStore/games.json.pending";
+        const bool downloaded = HttpDownloadFile(URL_GAMES_JSON, pending_catalog);
+        bool catalog_valid = false;
+        if (downloaded) {
+            try {
+                std::ifstream pending_file(pending_catalog.c_str());
+                nlohmann::json pending_json;
+                pending_file >> pending_json;
+                catalog_valid = pending_json.is_object() &&
+                    pending_json.contains("games") && pending_json["games"].is_array();
+            } catch (...) { catalog_valid = false; }
+            if (catalog_valid) catalog_valid = (std::rename(pending_catalog.c_str(), "/data/HashwaStore/games.json") == 0);
+            if (!catalog_valid) remove(pending_catalog.c_str());
+        }
         if (startup_log.is_open()) {
-            startup_log << "Catalog HTTP fetch: " << (catalog_reachable ? "OK" : "FAILED") << std::endl;
+            startup_log << "Catalog HTTP fetch: " << (catalog_valid ? "OK" : "FAILED - kept last valid cache") << std::endl;
             startup_log.flush();
         }
     }
@@ -422,7 +433,11 @@ int main(int argc, char* argv[]) {
                             }
                         }
                         game.cover_url = item.value("cover_url", std::string());
-                        if (game.item_type != "app" && game.cover_url.empty()) continue;
+                        struct stat cover_info = {};
+                        const std::string local_cover = std::string("/app0/assets/") + game.id + ".bmp";
+                        if (game.item_type != "app" &&
+                            (game.cover_url.empty() || stat(local_cover.c_str(), &cover_info) != 0 || cover_info.st_size <= 1000))
+                            continue;
                         game.bg_url = item.value("bg_url", std::string());
                         game.base_pkg = item.value("base_pkg_url", std::string());
                         game.update_pkg = item.value("update_pkg_url", std::string());
