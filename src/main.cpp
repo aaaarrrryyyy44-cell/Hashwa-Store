@@ -1,9 +1,13 @@
 #include <SDL2/SDL.h>
-#include <curl/curl.h>
+#include <orbis/libkernel.h>
+#include <orbis/Net.h>
+#include <orbis/Http.h>
+#include <orbis/Sysmodule.h>
 #include <iostream>
 #include <vector>
 #include <string>
 #include <fstream>
+#include <cstring>
 #include "config.h"
 #include "lang.h"
 #include "ui.h"
@@ -12,32 +16,45 @@
 // تعريف الدالة الموجودة في ui.cpp
 void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size);
 
-// دالة كتابة البيانات المحملة من السيرفر إلى القرص الصلب للبلاي ستيشن
-size_t WriteDataCallback(void* ptr, size_t size, size_t nmemb, FILE* stream) {
-    return fwrite(ptr, size, nmemb, stream);
-}
-
-// دالة التحميل المباشر لملفات PKG (الألعاب، التحديثات، DLC، أو تحديث المكتبة)
+// دالة التحميل المباشر لملفات PKG باستخدام مكتبة Orbis HTTP المدمجة في PS4
 bool DownloadPkgFile(const std::string& url, const std::string& output_path) {
-    CURL* curl = curl_easy_init();
-    if (!curl) return false;
+    sceSysmoduleLoadModule(ORBIS_SYSMODULE_NET);
+    sceSysmoduleLoadModule(ORBIS_SYSMODULE_HTTP);
 
-    FILE* fp = fopen(output_path.c_str(), "wb");
-    if (!fp) {
-        curl_easy_cleanup(curl);
+    int netMemId = sceNetPoolCreate("HashwaNetPool", 16 * 1024, 0);
+    if (netMemId < 0) return false;
+
+    int libhttpCtxId = sceHttpInit(netMemId, 0, 16 * 1024);
+    if (libhttpCtxId < 0) {
+        sceNetPoolDestroy(netMemId);
         return false;
     }
 
-    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
-    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, WriteDataCallback);
-    curl_easy_setopt(curl, CURLOPT_WRITEDATA, fp);
-    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
+    int tmplId = sceHttpCreateTemplate(libhttpCtxId, "HashwaStore/1.0", ORBIS_HTTP_VERSION_1_1, 1);
+    int connId = sceHttpCreateConnectionWithURL(tmplId, url.c_str(), 1);
+    int reqId = sceHttpCreateRequestWithURL(connId, ORBIS_METHOD_GET, url.c_str(), 0);
 
-    CURLcode res = curl_easy_perform(curl);
-    fclose(fp);
-    curl_easy_cleanup(curl);
-    return (res == CURLE_OK);
+    bool success = false;
+    if (sceHttpSendRequest(reqId, NULL, 0) >= 0) {
+        FILE* fp = fopen(output_path.c_str(), "wb");
+        if (fp) {
+            unsigned char buf[16384];
+            int readBytes = 0;
+            while ((readBytes = sceHttpReadData(reqId, buf, sizeof(buf))) > 0) {
+                fwrite(buf, 1, readBytes, fp);
+            }
+            fclose(fp);
+            success = true;
+        }
+    }
+
+    if (reqId >= 0) sceHttpDeleteRequest(reqId);
+    if (connId >= 0) sceHttpDeleteConnection(connId);
+    if (tmplId >= 0) sceHttpDeleteTemplate(tmplId);
+    sceHttpTerm(libhttpCtxId);
+    sceNetPoolDestroy(netMemId);
+
+    return success;
 }
 
 // دالة تثبيت ملف PKG داخل نظام البلاي ستيشن بعد اكتمال التحميل
@@ -46,8 +63,7 @@ void InstallPkgOnPS4(const std::string& pkg_path) {
 }
 
 int main(int argc, char* argv[]) {
-    // 1. تهيئة الشبكة والواجهة الرسومية بأبعاد التلفاز 1920x1080
-    curl_global_init(CURL_GLOBAL_ALL);
+    // 1. تهيئة الواجهة الرسومية بأبعاد التلفاز 1920x1080
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) < 0) {
         return -1;
     }
@@ -120,6 +136,5 @@ int main(int argc, char* argv[]) {
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     SDL_Quit();
-    curl_global_cleanup();
     return 0;
 }
