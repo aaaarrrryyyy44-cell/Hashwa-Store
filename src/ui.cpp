@@ -331,9 +331,18 @@ void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const
 }
 
 // شريط أزرار التحكم السفلي بأسلوب PlayStation
-void RenderFooterBar(SDL_Renderer* renderer) {
+void RenderFooterBar(SDL_Renderer* renderer, Language lang) {
     DrawRect(renderer, 0, SCREEN_HEIGHT - 64, SCREEN_WIDTH, 64, {5, 8, 18, 220}, true);
     DrawRect(renderer, 0, SCREEN_HEIGHT - 65, SCREEN_WIDTH, 1, {255, 255, 255, 35}, true);
+    if (lang == LANG_AR) {
+        DrawArabicAsset(renderer, "ui_footer_select", 100, SCREEN_HEIGHT - 60, 280, 54);
+        DrawArabicAsset(renderer, "ui_footer_back", 430, SCREEN_HEIGHT - 60, 280, 54);
+        DrawArabicAsset(renderer, "ui_footer_tabs", 760, SCREEN_HEIGHT - 60, 420, 54);
+    } else {
+        DrawText(renderer, 100, SCREEN_HEIGHT - 44, "X SELECT", 2, {210,220,235,255});
+        DrawText(renderer, 430, SCREEN_HEIGHT - 44, "O BACK", 2, {210,220,235,255});
+        DrawText(renderer, 760, SCREEN_HEIGHT - 44, "L1 / R1 TABS", 2, {210,220,235,255});
+    }
 }
 
 // دالة الرسم الرئيسية التي تُستدعى داخل حلقة main.cpp
@@ -348,8 +357,8 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
     if (ui.current_tab == 0 || ui.current_tab == 1) {
         RenderGamesGrid(renderer, ui, theme, cover_size, active_items, lang);
     } else if (ui.current_tab == 2) {
-        DrawRect(renderer, 120, 200, SCREEN_WIDTH - 240, 230, {15, 21, 38, 200}, true);
-        DrawNeonGlow(renderer, 120, 200, SCREEN_WIDTH - 240, 230, {0, 242, 254, 255}, {0, 114, 255, 255});
+        DrawRect(renderer, 120, 200, SCREEN_WIDTH - 240, 500, {15, 21, 38, 200}, true);
+        DrawNeonGlow(renderer, 120, 200, SCREEN_WIDTH - 240, 390, {0, 242, 254, 255}, {0, 114, 255, 255});
         if (lang == LANG_AR) {
             DrawArabicAsset(renderer, "ui_downloads_title", 170, 240, 1120, 76);
             DrawArabicAsset(renderer, "ui_downloads_path", 170, 320, 1120, 76);
@@ -359,10 +368,18 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
             DrawText(renderer, 170, 330, "/DATA/HASHWASTORE/DOWNLOADS", 4, {120,210,245,255});
             DrawText(renderer, 170, 385, "INSTALL THE PKG WITH GOLDHEN PACKAGE INSTALLER", 2, {190,195,215,255});
         }
-        DrawText(renderer, 170, 485, download_status.substr(0, 90), 2, {160,210,240,255});
+        if (lang == LANG_AR) {
+            const char* status_asset = "ui_status_ready";
+            if (download_status.find("Downloading") != std::string::npos) status_asset = "ui_status_downloading";
+            else if (download_status.find("Downloaded") != std::string::npos) status_asset = "ui_status_downloaded";
+            else if (download_status.find("failed") != std::string::npos || download_status.find("Failed") != std::string::npos) status_asset = "ui_status_failed";
+            DrawArabicAsset(renderer, status_asset, 170, 485, 900, 72);
+        } else {
+            DrawText(renderer, 170, 485, download_status.substr(0, 90), 2, {160,210,240,255});
+        }
     } else if (ui.current_tab == 3) {
         DrawRect(renderer, 120, 200, SCREEN_WIDTH - 240, 390, {15, 21, 38, 200}, true);
-        DrawNeonGlow(renderer, 120, 200, SCREEN_WIDTH - 240, 390, {0, 242, 254, 255}, {139, 92, 246, 255});
+        DrawNeonGlow(renderer, 120, 200, SCREEN_WIDTH - 240, 500, {0, 242, 254, 255}, {139, 92, 246, 255});
         if (lang == LANG_AR) {
             DrawArabicAsset(renderer, "ui_settings_title", 170, 240, 1120, 76);
             DrawArabicAsset(renderer, "ui_settings_cover", 170, 325, 1120, 72);
@@ -382,5 +399,5 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
             RenderCinematicModal(renderer, theme, active_items[ui.selected_game_idx], ui.modal_option_idx, lang);
     }
 
-    RenderFooterBar(renderer);
+    RenderFooterBar(renderer, lang);
 }
