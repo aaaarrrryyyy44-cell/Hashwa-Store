@@ -462,12 +462,15 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
                 const int percent = static_cast<int>((bounded * 100) / download_progress.total_bytes);
                 DrawText(renderer, bar_x, bar_y + 32, "PROGRESS " + std::to_string(percent) + "%  " +
                          std::to_string(download_progress.received_bytes / (1024 * 1024)) + " MB / " +
-                         std::to_string(download_progress.total_bytes / (1024 * 1024)) + " MB",
+                         std::to_string(download_progress.total_bytes / (1024 * 1024)) + " MB  |  " +
+                         std::to_string(download_progress.speed_bytes_per_second / (1024.0 * 1024.0)).substr(0, 4) + " MB/S",
                          2, {190,225,245,255});
             } else {
                 DrawText(renderer, bar_x, bar_y + 32, "RECEIVED " +
                          std::to_string(download_progress.received_bytes / (1024 * 1024)) +
-                         " MB  |  SERVER SIZE UNKNOWN", 2, {190,225,245,255});
+                         " MB  |  " +
+                         std::to_string(download_progress.speed_bytes_per_second / (1024.0 * 1024.0)).substr(0, 4) +
+                         " MB/S  |  SERVER SIZE UNKNOWN", 2, {190,225,245,255});
             }
         }
 
