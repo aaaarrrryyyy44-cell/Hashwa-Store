@@ -8,6 +8,8 @@
 #include <string>
 #include <fstream>
 #include <cstring>
+#include <cstdio>
+#include <sys/stat.h>
 #include "config.h"
 #include "lang.h"
 #include "ui.h"
@@ -16,42 +18,94 @@
 // تعريف الدالة الموجودة في ui.cpp
 void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size);
 
-// دالة التحميل المباشر لملفات PKG باستخدام مكتبة Orbis HTTP المدمجة في PS4
-bool DownloadPkgFile(const std::string& url, const std::string& output_path) {
-    int netMemId = sceNetPoolCreate("HashwaNetPool", 16 * 1024, 0);
-    if (netMemId < 0) return false;
+// اتصال شبكة موحد للمكتبة: تحميل وحدات النظام ثم تهيئة Net و HTTP مرة واحدة.
+static int g_net_pool = -1;
+static int g_http_ctx = -1;
+static int g_http_template = -1;
 
-    int libhttpCtxId = sceHttpInit(netMemId, 0, 16 * 1024);
-    if (libhttpCtxId < 0) {
-        sceNetPoolDestroy(netMemId);
+static bool InitializeNetwork() {
+    if (sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_NET) < 0) return false;
+    if (sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_SSL) < 0) return false;
+    if (sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_HTTP) < 0) return false;
+    if (sceNetInit() < 0) return false;
+
+    g_net_pool = sceNetPoolCreate("HashwaStoreNet", 256 * 1024, 0);
+    if (g_net_pool < 0) return false;
+
+    g_http_ctx = sceHttpInit(g_net_pool, 0, 512 * 1024);
+    if (g_http_ctx < 0) {
+        sceNetPoolDestroy(g_net_pool);
+        g_net_pool = -1;
         return false;
     }
 
-    int tmplId = sceHttpCreateTemplate(libhttpCtxId, "HashwaStore/1.0", ORBIS_HTTP_VERSION_1_1, 1);
-    int connId = sceHttpCreateConnectionWithURL(tmplId, url.c_str(), 1);
+    g_http_template = sceHttpCreateTemplate(
+        g_http_ctx, "HashwaStore/1.1", ORBIS_HTTP_VERSION_1_1, 1
+    );
+    if (g_http_template < 0) {
+        sceHttpTerm(g_http_ctx);
+        sceNetPoolDestroy(g_net_pool);
+        g_http_ctx = -1;
+        g_net_pool = -1;
+        return false;
+    }
+    sceHttpSetAutoRedirect(g_http_template, 1);
+    sceHttpSetConnectTimeOut(g_http_template, 20000000);
+    sceHttpSetSendTimeOut(g_http_template, 30000000);
+    sceHttpSetRecvTimeOut(g_http_template, 30000000);
+    return true;
+}
+
+static void ShutdownNetwork() {
+    if (g_http_template >= 0) sceHttpDeleteTemplate(g_http_template);
+    if (g_http_ctx >= 0) sceHttpTerm(g_http_ctx);
+    if (g_net_pool >= 0) sceNetPoolDestroy(g_net_pool);
+    g_http_template = g_http_ctx = g_net_pool = -1;
+    sceNetTerm();
+}
+
+// لا نعتبر الطلب ناجحاً إلا بعد HTTP 200 وقراءة بيانات فعلية دون خطأ.
+static bool HttpDownloadFile(const std::string& url, const std::string& output_path) {
+    if (g_http_template < 0) return false;
+
+    int connId = sceHttpCreateConnectionWithURL(g_http_template, url.c_str(), 1);
+    if (connId < 0) return false;
+
     int reqId = sceHttpCreateRequestWithURL(connId, ORBIS_METHOD_GET, url.c_str(), 0);
+    if (reqId < 0) {
+        sceHttpDeleteConnection(connId);
+        return false;
+    }
 
     bool success = false;
-    if (sceHttpSendRequest(reqId, NULL, 0) >= 0) {
-        FILE* fp = fopen(output_path.c_str(), "wb");
-        if (fp) {
-            unsigned char buf[16384];
+    int statusCode = 0;
+    if (sceHttpSendRequest(reqId, NULL, 0) >= 0 &&
+        sceHttpGetStatusCode(reqId, &statusCode) >= 0 && statusCode == 200) {
+        std::ofstream file(output_path.c_str(), std::ios::binary | std::ios::trunc);
+        if (file.is_open()) {
+            unsigned char buffer[32768];
+            long long totalBytes = 0;
+            bool readError = false;
             int readBytes = 0;
-            while ((readBytes = sceHttpReadData(reqId, buf, sizeof(buf))) > 0) {
-                fwrite(buf, 1, readBytes, fp);
+            while ((readBytes = sceHttpReadData(reqId, buffer, sizeof(buffer))) > 0) {
+                file.write(reinterpret_cast<const char*>(buffer), readBytes);
+                if (!file.good()) { readError = true; break; }
+                totalBytes += readBytes;
             }
-            fclose(fp);
-            success = true;
+            file.close();
+            success = !readError && readBytes == 0 && totalBytes > 0;
+            if (!success) remove(output_path.c_str());
         }
     }
 
-    if (reqId >= 0) sceHttpDeleteRequest(reqId);
-    if (connId >= 0) sceHttpDeleteConnection(connId);
-    if (tmplId >= 0) sceHttpDeleteTemplate(tmplId);
-    sceHttpTerm(libhttpCtxId);
-    sceNetPoolDestroy(netMemId);
-
+    sceHttpDeleteRequest(reqId);
+    sceHttpDeleteConnection(connId);
     return success;
+}
+
+// تحميل ملفات PKG يستخدم اتصال المكتبة نفسه بعد تهيئته.
+bool DownloadPkgFile(const std::string& url, const std::string& output_path) {
+    return HttpDownloadFile(url, output_path);
 }
 
 // دالة تثبيت ملف PKG داخل نظام البلاي ستيشن بعد اكتمال التحميل
@@ -68,6 +122,23 @@ int main(int argc, char* argv[]) {
             startup_log.flush();
         }
     };
+
+    // جهّز مجلد البيانات واختبر اتصال المكتبة بمصدر الكتالوج عند بدء التشغيل.
+    mkdir("/data/HashwaStore", 0777);
+    bool network_ready = InitializeNetwork();
+    if (startup_log.is_open()) {
+        startup_log << "Network initialization: " << (network_ready ? "OK" : "FAILED") << std::endl;
+        startup_log.flush();
+    }
+    if (network_ready) {
+        const bool catalog_reachable = HttpDownloadFile(
+            URL_GAMES_JSON, "/data/HashwaStore/games.json"
+        );
+        if (startup_log.is_open()) {
+            startup_log << "Catalog HTTP fetch: " << (catalog_reachable ? "OK" : "FAILED") << std::endl;
+            startup_log.flush();
+        }
+    }
 
     // ابدأ بالفيديو، ثم فعّل نظام يد التحكم.
     if (SDL_Init(SDL_INIT_VIDEO) < 0) {
@@ -191,5 +262,6 @@ int main(int argc, char* argv[]) {
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     SDL_Quit();
+    ShutdownNetwork();
     return 0;
 }
