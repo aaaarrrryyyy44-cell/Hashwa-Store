@@ -24,7 +24,7 @@ jobs:
           test -s build/sce_module/libSceFios2.prx
 
           # Package a real game cover as BMP so SDL2 can display it without SDL_image.
-          curl -fL "https://raw.githubusercontent.com/bucanero/apollo-ps4/main/data/icon0.png" -o /tmp/apollo-cover.png
+          curl -fL "https://store.brewology.com/v2/shots/ps4/380/icon-ddbd9b0b9724.png" -o /tmp/apollo-cover.png
           convert /tmp/apollo-cover.png -resize 512x512^ -gravity center -extent 512x512 BMP3:build/assets/apollo.bmp
           test -s build/assets/apollo.bmp
 
