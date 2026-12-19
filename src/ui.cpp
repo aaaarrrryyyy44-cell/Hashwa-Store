@@ -31,6 +31,7 @@ static bool g_asset_thread_started = false;
 static bool g_asset_stop = false;
 static SDL_Renderer* g_asset_renderer = nullptr;
 static uint64_t g_asset_frame = 0;
+static uint64_t g_asset_touch_clock = 0;
 static const size_t kTextureCacheLimit = 64;
 
 static void* AssetLoaderThread(void*) {
@@ -74,7 +75,14 @@ static void PumpAssetUploads(SDL_Renderer* renderer) {
     pthread_mutex_lock(&g_asset_mutex);
     ready.swap(g_asset_completed);
     pthread_mutex_unlock(&g_asset_mutex);
+    size_t uploaded = 0;
     for (auto& item : ready) {
+        if (uploaded >= 2) {
+            pthread_mutex_lock(&g_asset_mutex);
+            g_asset_completed.push_back(item);
+            pthread_mutex_unlock(&g_asset_mutex);
+            continue;
+        }
         pthread_mutex_lock(&g_asset_mutex);
         g_asset_queued.erase(item.path);
         pthread_mutex_unlock(&g_asset_mutex);
@@ -89,7 +97,8 @@ static void PumpAssetUploads(SDL_Renderer* renderer) {
         auto old = g_asset_textures.find(item.path);
         if (old != g_asset_textures.end()) SDL_DestroyTexture(old->second);
         g_asset_textures[item.path] = texture;
-        g_asset_last_used[item.path] = g_asset_frame;
+        g_asset_last_used[item.path] = ++g_asset_touch_clock;
+        ++uploaded;
     }
     while (g_asset_textures.size() > kTextureCacheLimit) {
         auto victim = g_asset_last_used.end();
@@ -103,10 +112,9 @@ static void PumpAssetUploads(SDL_Renderer* renderer) {
 }
 
 static SDL_Texture* GetCachedTexture(SDL_Renderer* renderer, const std::string& path) {
-    PumpAssetUploads(renderer);
     auto it = g_asset_textures.find(path);
     if (it != g_asset_textures.end()) {
-        g_asset_last_used[path] = g_asset_frame;
+        g_asset_last_used[path] = ++g_asset_touch_clock;
         return it->second;
     }
     if (g_asset_failed.find(path) != g_asset_failed.end()) return nullptr;
@@ -279,7 +287,7 @@ void RenderOrbisBackground(SDL_Renderer* renderer, const GameItem* selected_game
         state.blend = 0.0f;
     }
     const float step = std::max(0.0f, std::min(dt, 0.05f));
-    if (target) state.blend = std::min(1.0f, state.blend + step / 0.35f);
+    if (target || desired_id.empty()) state.blend = std::min(1.0f, state.blend + step / 0.35f);
 
     // Low-cost ambient fallback: slow drifting glow orbs behind the darkened art.
     DrawRect(renderer, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, {7, 10, 22, 255}, true);
@@ -479,10 +487,9 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
     DrawText(renderer,SCREEN_WIDTH-260,SCREEN_HEIGHT-96,"PAGE "+std::to_string(first/page_size+1)+" / "+std::to_string(pages),2,{150,190,220,255});
 }
 // رسم نافذة التفاصيل السينمائية (Cinematic Modal) عند الضغط على X
-void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const GameItem& game, int selected_option, bool showing_links, int selected_link, const std::vector<PackageLink>& links, Language lang, float dt) {
-    static float modal_alpha=0.0f;
-    const float frame_dt=std::max(0.0f,std::min(dt,0.05f));
-    modal_alpha=std::min(1.0f,modal_alpha+(1.0f-std::exp(-frame_dt*11.0f)));
+void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const GameItem& game, int selected_option, bool showing_links, int selected_link, const std::vector<PackageLink>& links, Language lang, float dt, float animation_progress) {
+    (void)dt;
+    const float modal_alpha=std::max(0.0f,std::min(1.0f,animation_progress));
     DrawRect(renderer,0,0,SCREEN_WIDTH,SCREEN_HEIGHT,{3,5,12,static_cast<Uint8>(220.0f*modal_alpha)},true);
     const float modal_scale=0.92f+0.08f*modal_alpha;
     const int base_mw=SCREEN_WIDTH-440, base_mh=SCREEN_HEIGHT-280;
@@ -699,9 +706,14 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
         }
     }
 
-    if (ui.show_game_modal) {
-        if (!active_items.empty() && ui.selected_game_idx >= 0 && ui.selected_game_idx < static_cast<int>(active_items.size()))
-            RenderCinematicModal(renderer, theme, active_items[ui.selected_game_idx], ui.modal_option_idx, modal_showing_links, selected_package_idx, modal_links, lang, dt);
+    static float modal_transition=0.0f;
+    const float modal_target=ui.show_game_modal?1.0f:0.0f;
+    modal_transition += (modal_target-modal_transition) * (1.0f-std::exp(-std::max(0.0f,std::min(dt,0.05f))*14.0f));
+    if (modal_transition < 0.001f) modal_transition=0.0f;
+    if (modal_transition > 0.0f && !active_items.empty() &&
+        ui.selected_game_idx >= 0 && ui.selected_game_idx < static_cast<int>(active_items.size())) {
+        RenderCinematicModal(renderer, theme, active_items[ui.selected_game_idx], ui.modal_option_idx,
+            modal_showing_links, selected_package_idx, modal_links, lang, dt, modal_transition);
     }
 
         static std::string toast_message;
