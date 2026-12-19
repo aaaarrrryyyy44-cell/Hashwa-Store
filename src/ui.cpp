@@ -532,8 +532,19 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
             const bool active=ui.selected_setting_idx==i;
             DrawRect(renderer,x,y,card_w,card_h,active?SDL_Color{18,55,88,245}:SDL_Color{255,255,255,12},true);
             DrawRect(renderer,x,y,card_w,card_h,active?SDL_Color{theme.primary.r,theme.primary.g,theme.primary.b,220}:SDL_Color{255,255,255,38},false);
-            DrawText(renderer,x+28,y+22,labels[i],3,{235,242,252,255});
-            DrawText(renderer,x+28,y+72,values[i],3,active?SDL_Color{90,225,255,255}:SDL_Color{220,230,245,255});
+            if(lang==LANG_AR){
+                static const char* label_keys[5]={"settings_label_cover","settings_label_theme","settings_label_confirm","settings_label_sound","settings_label_language"};
+                const char* value_key = i==0 ? (cover_size==COVER_SMALL?"settings_cover_value_small":(cover_size==COVER_LARGE?"settings_cover_value_large":"settings_cover_value_medium")) :
+                    (i==2 ? (swap_confirm_buttons?"settings_confirm_circle":"settings_confirm_cross") :
+                    (i==3 ? (sound_enabled?"settings_sound_on":"settings_sound_off") :
+                    (i==4 ? "settings_language_ar" : nullptr)));
+                DrawArabicAsset(renderer,std::string("ui_")+label_keys[i],x+28,y+18,card_w-56,48);
+                if(i==1) DrawText(renderer,x+28,y+72,values[i],3,active?SDL_Color{90,225,255,255}:SDL_Color{220,230,245,255});
+                else if(value_key) DrawArabicAsset(renderer,std::string("ui_")+value_key,x+28,y+68,card_w-56,52);
+            } else {
+                DrawText(renderer,x+28,y+22,labels[i],3,{235,242,252,255});
+                DrawText(renderer,x+28,y+72,values[i],3,active?SDL_Color{90,225,255,255}:SDL_Color{220,230,245,255});
+            }
             if(active) DrawNeonGlow(renderer,x,y,card_w,card_h,SDL_Color{0,205,255,220},SDL_Color{120,90,245,180});
         }
         if(lang==LANG_AR) DrawArabicAsset(renderer,"ui_settings_controls",170,830,1120,54);
