@@ -9,7 +9,7 @@
 #define APP_VER_CODE    4
 
 // روابط السيرفر السحابي الخاصة بحسابك
-#define URL_GAMES_JSON   "https://raw.githubusercontent.com/aaaarrrryyyy44-cell/Hashwa-Store/main/server/games.json"
+#define URL_GAMES_JSON   "https://raw.githubusercontent.com/aaaarrrryyyy44-cell/Hashwa-Store/fix/download-ui-performance/server/games.json"
 #define URL_VERSION_JSON "https://raw.githubusercontent.com/aaaarrrryyyy44-cell/Hashwa-Store/main/server/version.json"
 
 // أبعاد الشاشة القياسية للتلفاز (Full HD 1080p)
