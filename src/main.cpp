@@ -871,13 +871,13 @@ int main(int argc, char* argv[]) {
                             } else if (ui.search_key_idx == 39) {
                                 ui.search_active = false;
                             } else {
-                                const char key = SearchKeyValue(ui.search_key_idx);
-                                if (key) ui.search_query.push_back(key);
+                                const std::string key = SearchKeyValue(ui.search_key_idx, settings.current_lang);
+                                ui.search_query += key;
                             }
                             break;
                         }
                         case SDL_CONTROLLER_BUTTON_B:
-                            if (!ui.search_query.empty()) ui.search_query.pop_back();
+                            if (!ui.search_query.empty()) RemoveLastUtf8Codepoint(ui.search_query);
                             else ui.search_active = false;
                             break;
                         case SDL_CONTROLLER_BUTTON_START:
