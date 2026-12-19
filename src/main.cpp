@@ -5,6 +5,7 @@
 #include <orbis/libkernel.h>
 #include <orbis/Net.h>
 #include <orbis/Http.h>
+#include <orbis/Ssl.h>
 #include <orbis/Sysmodule.h>
 #include <orbis/Pad.h>
 #include <orbis/UserService.h>
@@ -164,21 +165,39 @@ static void ParsePackageLinks(const nlohmann::json& item, const char* array_key,
 }
 
 static int g_net_pool = -1;
+static int g_ssl_ctx = -1;
 static int g_http_ctx = -1;
 static int g_http_template = -1;
 static void UpdateDownloadProgress(const std::string& title, long long received, long long total);
 
 static bool InitializeNetwork() {
-    if (sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_NET) < 0) return false;
-    if (sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_SSL) < 0) return false;
-    if (sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_HTTP) < 0) return false;
-    if (sceNetInit() < 0) return false;
+    // The internal loader is declared as uint32_t in OpenOrbis; cast its
+    // result before checking errors, otherwise a negative error looks positive.
+    int32_t rc = static_cast<int32_t>(sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_NET));
+    if (rc < 0) return false;
+    rc = static_cast<int32_t>(sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_SSL));
+    if (rc < 0) return false;
+    rc = static_cast<int32_t>(sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_HTTP));
+    if (rc < 0) return false;
+    rc = sceNetInit();
+    if (rc < 0) return false;
 
     g_net_pool = sceNetPoolCreate("HashwaStoreNet", 256 * 1024, 0);
     if (g_net_pool < 0) return false;
 
-    g_http_ctx = sceHttpInit(g_net_pool, 0, 512 * 1024);
+    // HTTPS requires a real SSL context. Passing zero here left TLS without
+    // an initialized SSL pool and caused HTTPS catalogue/download requests to fail.
+    g_ssl_ctx = sceSslInit(512 * 1024);
+    if (g_ssl_ctx < 0) {
+        sceNetPoolDestroy(g_net_pool);
+        g_net_pool = -1;
+        return false;
+    }
+
+    g_http_ctx = sceHttpInit(g_net_pool, g_ssl_ctx, 512 * 1024);
     if (g_http_ctx < 0) {
+        sceSslTerm();
+        g_ssl_ctx = -1;
         sceNetPoolDestroy(g_net_pool);
         g_net_pool = -1;
         return false;
@@ -189,6 +208,8 @@ static bool InitializeNetwork() {
     );
     if (g_http_template < 0) {
         sceHttpTerm(g_http_ctx);
+        sceSslTerm();
+        g_ssl_ctx = -1;
         sceNetPoolDestroy(g_net_pool);
         g_http_ctx = -1;
         g_net_pool = -1;
@@ -206,8 +227,9 @@ static bool InitializeNetwork() {
 static void ShutdownNetwork() {
     if (g_http_template >= 0) sceHttpDeleteTemplate(g_http_template);
     if (g_http_ctx >= 0) sceHttpTerm(g_http_ctx);
+    if (g_ssl_ctx >= 0) sceSslTerm();
     if (g_net_pool >= 0) sceNetPoolDestroy(g_net_pool);
-    g_http_template = g_http_ctx = g_net_pool = -1;
+    g_http_template = g_http_ctx = g_ssl_ctx = g_net_pool = -1;
     sceNetTerm();
 }
 
