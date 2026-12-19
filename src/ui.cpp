@@ -491,9 +491,10 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
         DrawRect(renderer,140,320,SCREEN_WIDTH-280,150,{18,28,46,245},true);
         DrawRect(renderer,140,320,SCREEN_WIDTH-280,150,{theme.primary.r,theme.primary.g,theme.primary.b,170},false);
         const bool busy=download_status.find("Downloading")!=std::string::npos || download_status.find("DOWNLOAD STARTED")!=std::string::npos;
+        const bool unavailable=download_status.find("NO PKG LINK")!=std::string::npos;
         DrawRect(renderer,170,355,12,12,busy?SDL_Color{16,220,150,255}:SDL_Color{120,145,175,255},true);
         if (lang == LANG_AR) {
-            DrawArabicAsset(renderer,busy?"ui_status_downloading":"ui_status_ready",200,338,700,60);
+            DrawArabicAsset(renderer,unavailable?"ui_status_unavailable":(busy?"ui_status_downloading":"ui_status_ready"),200,338,700,60);
             DrawText(renderer,170,395,download_status.substr(0,72),2,{245,248,255,255});
         } else {
             DrawText(renderer,200,350,busy?"TRANSFER IN PROGRESS":"LATEST ACTIVITY",2,{125,210,245,255});
