@@ -78,13 +78,15 @@ static void PumpAssetUploads(SDL_Renderer* renderer) {
     ready.swap(g_asset_completed);
     pthread_mutex_unlock(&g_asset_mutex);
     size_t uploaded = 0;
+    size_t processed = 0;
     for (auto& item : ready) {
-        if (uploaded >= 2) {
+        if (processed >= 4 || uploaded >= 2) {
             pthread_mutex_lock(&g_asset_mutex);
             g_asset_completed.push_back(item);
             pthread_mutex_unlock(&g_asset_mutex);
             continue;
         }
+        ++processed;
         pthread_mutex_lock(&g_asset_mutex);
         g_asset_queued.erase(item.path);
         pthread_mutex_unlock(&g_asset_mutex);
@@ -490,7 +492,14 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
         const std::string cover_path=std::string("/app0/assets/")+game.id+".bmp";
         SDL_Texture* cover=GetCachedTexture(renderer,cover_path);
         if(cover) DrawCoverFit(renderer,cover,art);
-        else {DrawRect(renderer,art.x,art.y,art.w,art.h,{22,35,58,255},true);DrawText(renderer,art.x+12,art.y+84,"HASHWA",2,{110,190,230,255});}
+        else {
+            DrawRect(renderer,art.x,art.y,art.w,art.h,{13,24,43,255},true);
+            DrawRect(renderer,art.x+12,art.y+28,art.w-24,8,{55,75,105,180},true);
+            DrawRect(renderer,art.x+12,art.y+art.h-44,art.w-24,7,{45,65,95,170},true);
+            const int shimmer_x=art.x+static_cast<int>((tick/7)%(art.w+70))-70;
+            DrawRect(renderer,shimmer_x,art.y,42,art.h,{95,165,220,34},true);
+            DrawText(renderer,art.x+12,art.y+art.h/2-8,"HASHWA",2,{110,190,230,255});
+        }
         DrawRect(renderer,art.x,art.y,art.w,art.h,{255,255,255,45},false);
         const int title_y=y+art_h+static_cast<int>(20*scale);
         if(lang==LANG_AR) DrawArabicAsset(renderer,game.id+"_cardtitle",x+12,title_y,card_w-24,34);
