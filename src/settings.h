@@ -13,7 +13,7 @@
 
 class StoreSettings {
 public:
-    Language current_lang = LANG_AR;        // English-first release; Arabic assets remain for later.
+    Language current_lang = LANG_EN;        // English-only release until Arabic shaping and RTL are validated.
     int theme_index = 0;                    // اللون الافتراضي: أزرق بلاي ستيشن
     CoverSize cover_size = COVER_MEDIUM;    // الحجم الافتراضي للأغلفة: متوسط
     std::vector<ThemeColor> themes;
@@ -59,14 +59,12 @@ public:
             file >> format_or_legacy_lang;
             if (format_or_legacy_lang == 3) {
                 file >> lang_val >> t_idx >> c_size;
-                if (lang_val >= (int)LANG_AR && lang_val <= (int)LANG_EN)
-                    current_lang = (Language)lang_val;
-                else
-                    current_lang = LANG_AR;
+                // Keep this release English-only. Do not restore an older Arabic preference.
+                current_lang = LANG_EN;
             } else if (format_or_legacy_lang == 2) {
                 // Version 2 was written by builds that forcibly saved English at startup.
                 file >> lang_val >> t_idx >> c_size;
-                current_lang = LANG_AR;
+                current_lang = LANG_EN;
             } else {
                 // Migrate the old three-line format. Earlier builds forced English
                 // on every launch, so the legacy language value is not trustworthy.
