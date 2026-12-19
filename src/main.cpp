@@ -27,7 +27,7 @@
 #include "settings.h"
 
 // تعريف الدالة الموجودة في ui.cpp
-void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games, const std::vector<GameItem>& apps, Language lang, const std::string& download_status, const std::vector<std::string>& downloaded_packages, bool network_online, bool modal_showing_links, int selected_package_idx, const std::vector<PackageLink>& modal_links);
+void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games, const std::vector<GameItem>& apps, Language lang, const std::string& download_status, const std::vector<std::string>& downloaded_packages, bool network_online, bool modal_showing_links, int selected_package_idx, const std::vector<PackageLink>& modal_links, bool swap_confirm_buttons, bool sound_enabled);
 
 
 extern "C" {
@@ -984,7 +984,7 @@ int main(int argc, char* argv[]) {
         std::vector<PackageLink> modal_links;
         if (ui.show_game_modal && !active_items.empty() && ui.selected_game_idx < static_cast<int>(active_items.size()))
             modal_links = GetPackageLinks(active_items[ui.selected_game_idx], ui.modal_option_idx);
-        RenderStoreUI(renderer, ui, active_theme, settings.cover_size, filtered_games, filtered_apps, settings.current_lang, GetDownloadStatus(), downloaded_packages, network_online, ui.modal_showing_links, ui.selected_package_idx, modal_links);
+        RenderStoreUI(renderer, ui, active_theme, settings.cover_size, filtered_games, filtered_apps, settings.current_lang, GetDownloadStatus(), downloaded_packages, network_online, ui.modal_showing_links, ui.selected_package_idx, modal_links, settings.swap_confirm_buttons, settings.sound_enabled);
 
         // تحديث الشاشة
         SDL_RenderPresent(renderer);
