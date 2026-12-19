@@ -26,7 +26,7 @@
 #include "settings.h"
 
 // تعريف الدالة الموجودة في ui.cpp
-void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games, const std::vector<GameItem>& apps, Language lang, const std::string& download_status, const std::vector<std::string>& downloaded_packages, bool network_online);
+void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games, const std::vector<GameItem>& apps, Language lang, const std::string& download_status, const std::vector<std::string>& downloaded_packages, bool network_online, bool modal_showing_links, int selected_package_idx, const std::vector<PackageLink>& modal_links);
 
 
 extern "C" {
@@ -785,24 +785,37 @@ int main(int argc, char* argv[]) {
                         ui.show_game_modal = false;
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
-                        if (ui.show_game_modal) ui.modal_option_idx = (ui.modal_option_idx + 1) % ModalOptionCount(active_items, ui.selected_game_idx);
+                        if (ui.show_game_modal) {
+                            if (ui.modal_showing_links) {
+                                const auto& links = GetPackageLinks(active_items[ui.selected_game_idx], ui.modal_option_idx);
+                                if (!links.empty()) ui.selected_package_idx = (ui.selected_package_idx + 1) % static_cast<int>(links.size());
+                            } else ui.modal_option_idx = (ui.modal_option_idx + 1) % ModalOptionCount(active_items, ui.selected_game_idx);
+                        }
                         else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0 && (ui.selected_game_idx % 5) < 4 && ui.selected_game_idx + 1 < game_count) ++ui.selected_game_idx;
                         else if (ui.current_tab == 3) { if (ui.selected_setting_idx == 0) settings.cover_size = (settings.cover_size == COVER_LARGE) ? COVER_SMALL : static_cast<CoverSize>(static_cast<int>(settings.cover_size) + 1); else settings.theme_index = (settings.theme_index + 1) % static_cast<int>(settings.themes.size()); settings.Save(); }
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_DOWN:
-                        if (!ui.show_game_modal && (ui.current_tab == 0 || ui.current_tab == 1) && game_count > 5 && ui.selected_game_idx + 5 < game_count)
+                        if (ui.show_game_modal) {
+                            if (ui.modal_showing_links) {
+                                const auto& links = GetPackageLinks(active_items[ui.selected_game_idx], ui.modal_option_idx);
+                                if (!links.empty()) ui.selected_package_idx = std::min(static_cast<int>(links.size()) - 1, ui.selected_package_idx + 1);
+                            } else ui.modal_option_idx = std::min(ModalOptionCount(active_items, ui.selected_game_idx) - 1, ui.modal_option_idx + 1);
+                        } else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 5 && ui.selected_game_idx + 5 < game_count)
                             ui.selected_game_idx += 5;
-                        else if (!ui.show_game_modal && ui.current_tab == 3) ui.selected_setting_idx = std::min(1, ui.selected_setting_idx + 1);
+                        else if (ui.current_tab == 3) ui.selected_setting_idx = std::min(1, ui.selected_setting_idx + 1);
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_UP:
-                        if (!ui.show_game_modal && (ui.current_tab == 0 || ui.current_tab == 1) && ui.selected_game_idx >= 5)
+                        if (ui.show_game_modal) {
+                            if (ui.modal_showing_links) ui.selected_package_idx = std::max(0, ui.selected_package_idx - 1);
+                            else ui.modal_option_idx = std::max(0, ui.modal_option_idx - 1);
+                        } else if ((ui.current_tab == 0 || ui.current_tab == 1) && ui.selected_game_idx >= 5)
                             ui.selected_game_idx -= 5;
-                        else if (!ui.show_game_modal && ui.current_tab == 3) ui.selected_setting_idx = std::max(0, ui.selected_setting_idx - 1);
+                        else if (ui.current_tab == 3) ui.selected_setting_idx = std::max(0, ui.selected_setting_idx - 1);
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
                         if (ui.show_game_modal) {
-                            const int option_count = ModalOptionCount(active_items, ui.selected_game_idx);
-                            ui.modal_option_idx = (ui.modal_option_idx + option_count - 1) % option_count;
+                            if (ui.modal_showing_links) ui.selected_package_idx = std::max(0, ui.selected_package_idx - 1);
+                            else ui.modal_option_idx = std::max(0, ui.modal_option_idx - 1);
                         } else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0 && (ui.selected_game_idx % 5) > 0) --ui.selected_game_idx;
                         else if (ui.current_tab == 3) { if (ui.selected_setting_idx == 0) settings.cover_size = (settings.cover_size == COVER_SMALL) ? COVER_LARGE : static_cast<CoverSize>(static_cast<int>(settings.cover_size) - 1); else settings.theme_index = (settings.theme_index + static_cast<int>(settings.themes.size()) - 1) % static_cast<int>(settings.themes.size()); settings.Save(); }
                         break;
@@ -820,38 +833,34 @@ int main(int argc, char* argv[]) {
                     case SDL_CONTROLLER_BUTTON_A:
                         if (ui.show_game_modal && game_count > 0 && ui.selected_game_idx < game_count) {
                             const GameItem& selected = active_items[ui.selected_game_idx];
-                            std::string url;
-                            std::string package_suffix;
-                            if (ui.modal_option_idx == 0) {
-                                url = selected.base_pkg;
-                                package_suffix = "_base.pkg";
-                            } else if (ui.modal_option_idx == 1) {
-                                url = selected.update_pkg;
-                                package_suffix = "_update.pkg";
+                            if (!ui.modal_showing_links) {
+                                ui.modal_showing_links = true;
+                                ui.selected_package_idx = 0;
+                                const auto& links = GetPackageLinks(selected, ui.modal_option_idx);
+                                if (links.empty()) SetDownloadStatus("NO PKG LINK: No files listed for this package type");
                             } else {
-                                const int dlc_index = ui.modal_option_idx - 2;
-                                if (dlc_index >= 0 && dlc_index < static_cast<int>(selected.dlcs.size())) {
-                                    url = selected.dlcs[dlc_index].url;
-                                    package_suffix = "_dlc_" + std::to_string(dlc_index + 1) + ".pkg";
-                                }
-                            }
-                            if (url.empty()) {
-                                SetDownloadStatus("NO PKG LINK: This title is catalogue-only");
-                            } else {
-                                mkdir("/data/HashwaStore/downloads", 0777);
-                                const std::string filename = std::string("/data/HashwaStore/downloads/") +
-                                    selected.id + package_suffix;
-                                if (StartDownloadAndInstall(url, filename, selected.title_en)) {
-                                    // Show immediate, visible feedback instead of leaving the user in the details modal.
-                                    ui.show_game_modal = false;
-                                    ui.current_tab = 2;
+                                const auto& links = GetPackageLinks(selected, ui.modal_option_idx);
+                                if (ui.selected_package_idx < 0 || ui.selected_package_idx >= static_cast<int>(links.size())) {
+                                    SetDownloadStatus("NO PKG LINK: No files listed for this package type");
                                 } else {
-                                    ui.current_tab = 2;
+                                    const PackageLink& link = links[ui.selected_package_idx];
+                                    const std::string suffix = ui.modal_option_idx == 0 ? "_base_" :
+                                                               (ui.modal_option_idx == 1 ? "_update_" : "_dlc_");
+                                    const std::string filename = std::string("/data/HashwaStore/downloads/") +
+                                        selected.id + suffix + std::to_string(ui.selected_package_idx + 1) + ".pkg";
+                                    mkdir("/data/HashwaStore/downloads", 0777);
+                                    if (StartDownloadAndInstall(link.url, filename, link.name.empty() ? selected.title_en : link.name)) {
+                                        ui.show_game_modal = false;
+                                        ui.modal_showing_links = false;
+                                        ui.current_tab = 2;
+                                    } else ui.current_tab = 2;
                                 }
                             }
                         } else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0) {
                             ui.show_game_modal = true;
                             ui.modal_option_idx = 0;
+                            ui.modal_showing_links = false;
+                            ui.selected_package_idx = 0;
                         } else if (ui.current_tab == 3) {
                             if (ui.selected_setting_idx == 0)
                                 settings.cover_size = (settings.cover_size == COVER_LARGE) ? COVER_SMALL : static_cast<CoverSize>(static_cast<int>(settings.cover_size) + 1);
@@ -874,7 +883,10 @@ int main(int argc, char* argv[]) {
                         }
                         break;
                     case SDL_CONTROLLER_BUTTON_B:
-                        if (ui.show_game_modal) ui.show_game_modal = false;
+                        if (ui.show_game_modal) {
+                            if (ui.modal_showing_links) ui.modal_showing_links = false;
+                            else ui.show_game_modal = false;
+                        }
                         break;
                     default:
                         break;
@@ -891,7 +903,10 @@ int main(int argc, char* argv[]) {
         if (!active_items.empty() && ui.selected_game_idx >= static_cast<int>(active_items.size())) ui.selected_game_idx = 0;
         if (active_items.empty()) ui.selected_game_idx = 0;
         const std::vector<std::string> downloaded_packages = (ui.current_tab == 2) ? ListDownloadedPackages() : std::vector<std::string>();
-        RenderStoreUI(renderer, ui, active_theme, settings.cover_size, filtered_games, filtered_apps, settings.current_lang, GetDownloadStatus(), downloaded_packages, network_online);
+        std::vector<PackageLink> modal_links;
+        if (ui.show_game_modal && !active_items.empty() && ui.selected_game_idx < static_cast<int>(active_items.size()))
+            modal_links = GetPackageLinks(active_items[ui.selected_game_idx], ui.modal_option_idx);
+        RenderStoreUI(renderer, ui, active_theme, settings.cover_size, filtered_games, filtered_apps, settings.current_lang, GetDownloadStatus(), downloaded_packages, network_online, ui.modal_showing_links, ui.selected_package_idx, modal_links);
 
         // تحديث الشاشة
         SDL_RenderPresent(renderer);
