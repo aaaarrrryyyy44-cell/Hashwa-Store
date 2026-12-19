@@ -1,7 +1,7 @@
 {
   "store_name": "مكتبة حشوه",
   "store_version": "1.1.0",
-  "last_updated": "2026-12-18",
+  "last_updated": "2026-12-19",
   "games": [
     {
       "id": "HSG001",
@@ -3600,6 +3600,24 @@
       "cover_url": "",
       "bg_url": "",
       "base_pkg_url": "",
+      "update_pkg_url": "",
+      "dlc_list": []
+    },
+    {
+      "id": "HSG201",
+      "item_type": "game",
+      "title_ar": "FreeSki - لعبة اختبار",
+      "title_en": "FreeSki",
+      "category": "Homebrew / Sports",
+      "version": "PKG version not verified",
+      "size": "Approx. 43 MB (unverified)",
+      "rating": "Unrated",
+      "players": "1 player",
+      "age_rating": "Unrated",
+      "description": "Free homebrew skiing game added temporarily to test PKG downloading from Hashwa Store.",
+      "cover_url": "",
+      "bg_url": "",
+      "base_pkg_url": "https://drive.google.com/uc?export=download&id=1iZv1RJGi9MH3qQOWbKWeAMVx1wWTPxuy",
       "update_pkg_url": "",
       "dlc_list": []
     }
