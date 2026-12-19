@@ -2,7 +2,7 @@
 name: Build PS4 PKG
 on:
   push:
-    branches: [ "main", "feature/controller-ui-polish" ]
+    branches: [ "main", "feature/controller-ui-polish", "fix/download-ui-performance" ]
   workflow_dispatch:
 jobs:
   build:
