@@ -186,3 +186,17 @@ Resume from “Next batch — Batch 2”. Preserve the requirements above and up
 - Static source review completed. GitHub Actions run #239 (ID 50438243558, source commit 46b43b4e018a7b018ede6fffdd9fe4213c647a36) completed successfully: EBOOT compile, PKG creation, and artifact upload all passed.
 - Artifact: `Hashwa-Store-PKG`, ID `17289167363`, 189,870,207 bytes, SHA-256 `4fb0783f43aa123fef9428ca47c2d9371936f6d3c20a88afb1b17ffc14c85ec0`.
 - Hardware validation is still pending: actual DualShock 4 button behavior, visual fit on the PS4 display, search usability, and package download/install must be tested on the console. A successful CI build does not prove these runtime behaviors.
+
+
+## Batch 9 — download feedback, categories, and catalogue presentation (2026-12-19)
+
+- Started from the current tested-by-user lineage on `main` and created isolated branch `fix/download-ui-performance`; no existing package identity or catalogue records were changed.
+- Removed the startup code that forcibly reset the interface language to English. Added settings format v3 migration so v2 settings (written by the old forced-English build) reopen in Arabic while preserving the saved theme and cover-size values.
+- Download activation now immediately switches to Downloads, closes the details modal, and exposes the live transfer status. The worker reports its initial transfer state before making the HTTP request. Missing package links are reported explicitly as catalogue-only entries.
+- Reworked catalogue cards into poster-first shelves: larger centered covers, title below each cover, and two horizontal rows per page. Added a visible category selector with broad genre filters, advanced using the controller Share button.
+- Added a redesigned Downloads manager with live status/progress and a list of completed PKG files; it now uses the previously unused downloaded-packages list.
+- Added a server-online/offline-cache indicator based on a successful live catalogue HTTP fetch. Added Cross as a second way to change the focused settings value, in addition to D-pad left/right.
+- Data audit: current catalogue has 101 game entries, but only 1 has a non-empty base/update PKG URL; the other 100 are catalogue-only. This explains why selecting most games cannot initiate a real download. Artwork URLs are not download URLs. No game package URLs were fabricated or inserted.
+- Static source assertions passed for render signature/call consistency, language override removal, settings migration, download-tab handoff, category filter, larger cover dimensions, download-list rendering, network indicator, and Share-button mapping.
+- Build validation is pending from this branch. The workflow was updated to run on `fix/download-ui-performance`; do not install until the Actions build succeeds and artifact identity is checked.
+- Hardware-only checks still required: controller response latency, category navigation, settings theme selection, download-start notification, real internet transfer, and BGFT installation on PS4 firmware 13.50 / GoldHEN.
