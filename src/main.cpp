@@ -340,6 +340,7 @@ static void UpdateDownloadProgress(const std::string& title, long long received,
 
 static void* DownloadInstallWorker(void* opaque) {
     DownloadTaskData* task = static_cast<DownloadTaskData*>(opaque);
+    SetDownloadStatus("Downloading: " + task->title);
     if (DownloadPkgFile(task->url, task->path, task->title)) {
         std::string error;
         if (InstallPkgOnPS4(task->path, task->title, error))
@@ -365,7 +366,7 @@ static bool StartDownloadAndInstall(const std::string& url, const std::string& p
         return false;
     }
     g_download_active = true;
-    g_download_status = "Downloading: " + title;
+    g_download_status = "DOWNLOAD STARTED: " + title;
     pthread_mutex_unlock(&g_download_mutex);
 
     DownloadTaskData* task = new DownloadTaskData{url, path, title};
@@ -591,9 +592,7 @@ int main(int argc, char* argv[]) {
 
     // 2. تحميل إعدادات المستخدم المحفوظة (اللغة، اللون، حجم الأغلفة)
     StoreSettings settings;
-    settings.Load();
-    settings.current_lang = LANG_EN;
-    settings.Save();
+    settings.Load(); // Respect the saved language and theme; never overwrite user preferences at startup.
 
     StoreUI ui;
     std::string cached_search_query;
@@ -769,12 +768,18 @@ int main(int argc, char* argv[]) {
                                 }
                             }
                             if (url.empty()) {
-                                SetDownloadStatus("This package is not available");
+                                SetDownloadStatus("NO PKG LINK: This title is catalogue-only");
                             } else {
                                 mkdir("/data/HashwaStore/downloads", 0777);
                                 const std::string filename = std::string("/data/HashwaStore/downloads/") +
                                     selected.id + package_suffix;
-                                StartDownloadAndInstall(url, filename, selected.title_en);
+                                if (StartDownloadAndInstall(url, filename, selected.title_en)) {
+                                    // Show immediate, visible feedback instead of leaving the user in the details modal.
+                                    ui.show_game_modal = false;
+                                    ui.current_tab = 2;
+                                } else {
+                                    ui.current_tab = 2;
+                                }
                             }
                         } else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0) {
                             ui.show_game_modal = true;
