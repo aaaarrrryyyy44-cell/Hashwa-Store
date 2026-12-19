@@ -303,7 +303,7 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
         DrawRect(renderer,art.x,art.y,art.w,art.h,{255,255,255,45},false);
         const int info_x=x+154, info_w=card_w-170;
         if(lang==LANG_AR) DrawArabicAsset(renderer,game.id+"_cardtitle",info_x,y+18,info_w,44);
-        else DrawText(renderer,info_x,y+24,game.title_en.substr(0,24),2,{250,252,255,255});
+        else DrawText(renderer,info_x,y+24,game.title_en.substr(0,13),2,{250,252,255,255});
         DrawRect(renderer,info_x,y+68,info_w,1,{255,255,255,40},true);
         DrawText(renderer,info_x,y+84,"ID "+game.id.substr(0,15),1,{130,185,220,255});
         DrawText(renderer,info_x,y+108,"VERSION "+game.version.substr(0,10),1,{190,205,225,255});
