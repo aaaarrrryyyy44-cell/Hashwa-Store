@@ -27,7 +27,7 @@
 #include "settings.h"
 
 // تعريف الدالة الموجودة في ui.cpp
-void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games, const std::vector<GameItem>& apps, Language lang, const std::string& download_status, const std::vector<std::string>& downloaded_packages, bool network_online, bool modal_showing_links, int selected_package_idx, const std::vector<PackageLink>& modal_links, bool swap_confirm_buttons, bool sound_enabled);
+void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games, const std::vector<GameItem>& apps, Language lang, const std::string& download_status, const std::vector<std::string>& downloaded_packages, bool network_online, bool modal_showing_links, int selected_package_idx, const std::vector<PackageLink>& modal_links, bool swap_confirm_buttons, bool sound_enabled, float dt);
 
 
 extern "C" {
@@ -750,10 +750,18 @@ int main(int argc, char* argv[]) {
     std::vector<GameItem> filtered_apps = FilterCatalog(apps, ui.search_query, ui.downloadable_only, ui.selected_category);
     bool running = true;
     SDL_Event event;
+    const Uint64 performance_frequency = SDL_GetPerformanceFrequency();
+    Uint64 previous_frame_counter = SDL_GetPerformanceCounter();
+    float delta_time = 1.0f / 60.0f;
 
     // حالة عملية التنزيل الحالية؛ التنزيل يحفظ PKG ولا يدّعي تثبيته تلقائياً.
     // 3. حلقة التشغيل الرئيسية واستقبال أوامر يد التحكم (DualShock / DualSense)
     while (running) {
+        const Uint64 frame_counter = SDL_GetPerformanceCounter();
+        if (performance_frequency > 0 && frame_counter >= previous_frame_counter)
+            delta_time = std::min(0.05f, static_cast<float>(frame_counter - previous_frame_counter) / static_cast<float>(performance_frequency));
+        previous_frame_counter = frame_counter;
+        ui.animation_time += delta_time;
         // حوّل ضغطات ScePad الأصلية إلى أحداث SDL حتى تستخدمها أوامر الواجهة الحالية.
         if (native_pad >= 0) {
             OrbisPadData pad_data = {};
@@ -1019,7 +1027,7 @@ int main(int argc, char* argv[]) {
         std::vector<PackageLink> modal_links;
         if (ui.show_game_modal && !active_items.empty() && ui.selected_game_idx < static_cast<int>(active_items.size()))
             modal_links = GetPackageLinks(active_items[ui.selected_game_idx], ui.modal_option_idx);
-        RenderStoreUI(renderer, ui, active_theme, settings.cover_size, filtered_games, filtered_apps, settings.current_lang, GetDownloadStatus(), downloaded_packages, network_online, ui.modal_showing_links, ui.selected_package_idx, modal_links, settings.swap_confirm_buttons, settings.sound_enabled);
+        RenderStoreUI(renderer, ui, active_theme, settings.cover_size, filtered_games, filtered_apps, settings.current_lang, GetDownloadStatus(), downloaded_packages, network_online, ui.modal_showing_links, ui.selected_package_idx, modal_links, settings.swap_confirm_buttons, settings.sound_enabled, delta_time);
 
         // تحديث الشاشة
         SDL_RenderPresent(renderer);
@@ -1031,6 +1039,7 @@ int main(int argc, char* argv[]) {
     if (g_ui_audio) { SDL_ClearQueuedAudio(g_ui_audio); SDL_CloseAudioDevice(g_ui_audio); g_ui_audio = 0; }
     if (native_pad >= 0) scePadClose(native_pad);
     if (user_service_ready) sceUserServiceTerminate();
+    ShutdownStoreUIResources(renderer);
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     SDL_Quit();
