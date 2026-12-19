@@ -445,6 +445,21 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
         } else {
             DrawText(renderer, 170, 485, download_status.substr(0, 90), 2, {160,210,240,255});
         }
+        // Draw a real percentage bar only when the HTTP response supplied a known content length.
+        const size_t percent_pos = download_status.find('%');
+        if (download_status.find("Downloading:") != std::string::npos && percent_pos != std::string::npos) {
+            size_t digits_begin = percent_pos;
+            while (digits_begin > 0 && download_status[digits_begin - 1] >= '0' &&
+                   download_status[digits_begin - 1] <= '9') --digits_begin;
+            int percent = 0;
+            for (size_t i = digits_begin; i < percent_pos; ++i)
+                percent = percent * 10 + (download_status[i] - '0');
+            percent = std::max(0, std::min(100, percent));
+            DrawRect(renderer, 170, 575, 1000, 18, {45, 55, 75, 230}, true);
+            if (percent > 0)
+                DrawRect(renderer, 170, 575, percent * 10, 18, {0, 190, 255, 255}, true);
+            DrawText(renderer, 1185, 570, std::to_string(percent) + "%", 2, {255,255,255,255});
+        }
     } else if (ui.current_tab == 3) {
         DrawRect(renderer, 120, 200, SCREEN_WIDTH - 240, 500, {15, 21, 38, 200}, true);
         DrawNeonGlow(renderer, 120, 200, SCREEN_WIDTH - 240, 500, {0, 242, 254, 255}, {139, 92, 246, 255});
