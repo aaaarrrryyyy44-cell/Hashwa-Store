@@ -35,6 +35,14 @@ static uint64_t g_asset_touch_clock = 0;
 static SDL_Texture* g_font_atlas = nullptr;
 static SDL_Renderer* g_font_renderer = nullptr;
 static const size_t kTextureCacheLimit = 64;
+static const size_t kAssetRequestLimit = 96;
+static const size_t kAssetCompletedLimit = 24;
+static const size_t kAssetFailureLimit = 256;
+
+static void RememberAssetFailure(const std::string& path) {
+    if (g_asset_failed.size() >= kAssetFailureLimit) g_asset_failed.erase(g_asset_failed.begin());
+    g_asset_failed.insert(path);
+}
 
 static void* AssetLoaderThread(void*) {
     for (;;) {
@@ -50,8 +58,16 @@ static void* AssetLoaderThread(void*) {
         pthread_mutex_unlock(&g_asset_mutex);
         SDL_Surface* surface = SDL_LoadBMP(path.c_str());
         pthread_mutex_lock(&g_asset_mutex);
-        g_asset_completed.push_back({path, surface});
-        pthread_mutex_unlock(&g_asset_mutex);
+        if (g_asset_stop || g_asset_completed.size() >= kAssetCompletedLimit) {
+            pthread_mutex_unlock(&g_asset_mutex);
+            if (surface) SDL_FreeSurface(surface);
+            pthread_mutex_lock(&g_asset_mutex);
+            g_asset_queued.erase(path);
+            pthread_mutex_unlock(&g_asset_mutex);
+        } else {
+            g_asset_completed.push_back({path, surface});
+            pthread_mutex_unlock(&g_asset_mutex);
+        }
     }
     return nullptr;
 }
@@ -91,7 +107,7 @@ static void PumpAssetUploads(SDL_Renderer* renderer) {
         g_asset_queued.erase(item.path);
         pthread_mutex_unlock(&g_asset_mutex);
         if (!item.surface) {
-            g_asset_failed.insert(item.path);
+            RememberAssetFailure(item.path);
             continue;
         }
         SDL_Texture* texture = SDL_CreateTextureFromSurface(renderer, item.surface);
@@ -124,7 +140,7 @@ static SDL_Texture* GetCachedTexture(SDL_Renderer* renderer, const std::string& 
     if (g_asset_failed.find(path) != g_asset_failed.end()) return nullptr;
     if (!EnsureAssetLoader()) {
         SDL_Surface* surface = SDL_LoadBMP(path.c_str());
-        if (!surface) { g_asset_failed.insert(path); return nullptr; }
+        if (!surface) { RememberAssetFailure(path); return nullptr; }
         SDL_Texture* texture = SDL_CreateTextureFromSurface(renderer, surface);
         SDL_FreeSurface(surface);
         if (texture) {
@@ -135,7 +151,7 @@ static SDL_Texture* GetCachedTexture(SDL_Renderer* renderer, const std::string& 
         return texture;
     }
     pthread_mutex_lock(&g_asset_mutex);
-    if (g_asset_queued.insert(path).second) {
+    if (g_asset_requests.size() < kAssetRequestLimit && g_asset_queued.insert(path).second) {
         g_asset_requests.push_back(path);
         pthread_cond_signal(&g_asset_cond);
     }
@@ -476,6 +492,9 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
         const int base_x=start_x+(slot%columns)*(card_w+gap_x)+slide_x;
         const int base_y=start_y+(slot/columns)*(card_h+gap_y);
         const bool selected=index==ui.selected_game_idx;
+        auto scale_it = card_scales.find(game.id);
+        if (scale_it == card_scales.end() && card_scales.size() >= 128)
+            card_scales.erase(card_scales.begin());
         float& scale=card_scales[game.id];
         const float target_scale=selected?1.08f:1.0f;
         scale += (target_scale-scale) * (1.0f-std::exp(-frame_dt*13.0f));
@@ -487,7 +506,7 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
         DrawRect(renderer,x+1,y+1,card_w_anim-2,card_h_anim-2,{255,255,255,selected?Uint8(62):Uint8(24)},false);
         const int art_w = static_cast<int>((cover_size == COVER_SMALL ? 145 : (cover_size == COVER_LARGE ? 178 : 162))*scale);
         const int art_h = static_cast<int>((cover_size == COVER_SMALL ? 194 : (cover_size == COVER_LARGE ? 238 : 216))*scale);
-        const SDL_Rect art={x+(card_w-art_w)/2,y+10,art_w,art_h};
+        const SDL_Rect art={x+(card_w_anim-art_w)/2,y+10,art_w,art_h};
         DrawRect(renderer,art.x-3,art.y-3,art.w+6,art.h+6,{3,7,14,255},true);
         const std::string cover_path=std::string("/app0/assets/")+game.id+".bmp";
         SDL_Texture* cover=GetCachedTexture(renderer,cover_path);
@@ -626,7 +645,9 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
     EnableBlending(renderer);
     PumpAssetUploads(renderer);
     const std::vector<GameItem>& active_items = (ui.current_tab == 1) ? apps : games;
-    const GameItem* selected_game = (!active_items.empty() && ui.selected_game_idx >= 0 && ui.selected_game_idx < static_cast<int>(active_items.size()))
+    const GameItem* selected_game = ((ui.current_tab == 0 || ui.current_tab == 1) &&
+        !active_items.empty() && ui.selected_game_idx >= 0 &&
+        ui.selected_game_idx < static_cast<int>(active_items.size()))
         ? &active_items[ui.selected_game_idx] : nullptr;
     RenderOrbisBackground(renderer, selected_game, dt);
     RenderTopBar(renderer, ui, theme, lang);
