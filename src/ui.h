@@ -15,6 +15,13 @@ struct DlcItem {
     std::string url;
 };
 
+// رابط حزمة منفصل يمكن عرضه واختياره من قائمة التنزيلات.
+struct PackageLink {
+    std::string name;
+    std::string url;
+    std::string size;
+};
+
 // هيكل بيانات اللعبة الكاملة
 struct GameItem {
     std::string id;
@@ -32,6 +39,8 @@ struct GameItem {
     std::string bg_url;
     std::string base_pkg;
     std::string update_pkg;
+    std::vector<PackageLink> base_packages;
+    std::vector<PackageLink> update_packages;
     std::vector<DlcItem> dlcs;
 };
 
