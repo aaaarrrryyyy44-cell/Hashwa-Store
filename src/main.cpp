@@ -236,7 +236,8 @@ static void ShutdownNetwork() {
 
 // لا نعتبر الطلب ناجحاً إلا بعد HTTP 200 وقراءة بيانات فعلية دون خطأ.
 static bool HttpDownloadFile(const std::string& url, const std::string& output_path,
-                             const std::string& display_name, std::string& failure_reason) {
+                             const std::string& display_name, std::string& failure_reason,
+                             bool require_pkg = true) {
     failure_reason = "Network setup is unavailable";
     if (g_http_template < 0) return false;
 
@@ -293,13 +294,18 @@ static bool HttpDownloadFile(const std::string& url, const std::string& output_p
             if (content_length > 0 && totalBytes != static_cast<long long>(content_length))
                 readError = true;
 
-            if (!readError && readBytes == 0 && totalBytes >= 4) {
-                std::ifstream header_file(output_path.c_str(), std::ios::binary);
-                unsigned char magic[4] = {};
-                header_file.read(reinterpret_cast<char*>(magic), sizeof(magic));
-                success = header_file.gcount() == 4 && magic[0] == 0x7f &&
-                          magic[1] == 0x43 && magic[2] == 0x4e && magic[3] == 0x54;
-                if (!success) failure_reason = "Source did not return a PS4 PKG file";
+            if (!readError && readBytes == 0 && totalBytes > 0) {
+                success = !require_pkg;
+                if (require_pkg && totalBytes >= 4) {
+                    std::ifstream header_file(output_path.c_str(), std::ios::binary);
+                    unsigned char magic[4] = {};
+                    header_file.read(reinterpret_cast<char*>(magic), sizeof(magic));
+                    success = header_file.gcount() == 4 && magic[0] == 0x7f &&
+                              magic[1] == 0x43 && magic[2] == 0x4e && magic[3] == 0x54;
+                    if (!success) failure_reason = "Source did not return a PS4 PKG file";
+                } else if (require_pkg) {
+                    failure_reason = "The downloaded file is too small to be a PS4 PKG";
+                }
             } else if (readError || readBytes != 0) {
                 failure_reason = "Transfer interrupted. Check connection and retry";
             } else {
@@ -537,8 +543,9 @@ int main(int argc, char* argv[]) {
     }
     std::vector<GameItem> games, apps;
     if (network_ready) {
+        std::string catalog_error;
         network_online = HttpDownloadFile(
-            URL_GAMES_JSON, "/data/HashwaStore/games.json"
+            URL_GAMES_JSON, "/data/HashwaStore/games.json", "", catalog_error, false
         );
         if (startup_log.is_open()) {
             startup_log << "Catalog HTTP fetch: " << (network_online ? "OK" : "FAILED") << std::endl;
