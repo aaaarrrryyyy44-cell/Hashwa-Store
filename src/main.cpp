@@ -56,8 +56,9 @@ int sceBgftServiceDownloadStartTask(int taskId);
 
 // اتصال شبكة موحد للمكتبة: تحميل وحدات النظام ثم تهيئة Net و HTTP مرة واحدة.
 static SDL_AudioDeviceID g_ui_audio = 0;
+static bool g_ui_sound_enabled = true;
 static void PlayUiTone(int frequency = 720, int duration_ms = 38) {
-    if (!g_ui_audio) return;
+    if (!g_ui_audio || !g_ui_sound_enabled) return;
     const int sample_rate = 22050;
     const int samples = sample_rate * duration_ms / 1000;
     std::vector<Sint16> pcm(samples);
@@ -705,6 +706,7 @@ int main(int argc, char* argv[]) {
     // Arabic is intentionally disabled in this release until font shaping and RTL
     // navigation are verified on the target console. Preserve theme/cover settings.
     settings.current_lang = LANG_EN;
+    g_ui_sound_enabled = settings.sound_enabled;
     settings.Save();
 
     StoreUI ui;
@@ -725,8 +727,8 @@ int main(int argc, char* argv[]) {
             if (scePadReadState(native_pad, &pad_data) == 0) {
                 struct PadButtonMap { uint32_t mask; Uint8 sdl_button; };
                 const PadButtonMap mappings[] = {
-                    {ORBIS_PAD_BUTTON_CROSS, SDL_CONTROLLER_BUTTON_A},
-                    {ORBIS_PAD_BUTTON_CIRCLE, SDL_CONTROLLER_BUTTON_B},
+                    {ORBIS_PAD_BUTTON_CROSS, settings.swap_confirm_buttons ? SDL_CONTROLLER_BUTTON_B : SDL_CONTROLLER_BUTTON_A},
+                    {ORBIS_PAD_BUTTON_CIRCLE, settings.swap_confirm_buttons ? SDL_CONTROLLER_BUTTON_A : SDL_CONTROLLER_BUTTON_B},
                     {ORBIS_PAD_BUTTON_SQUARE, SDL_CONTROLLER_BUTTON_X},
                     {ORBIS_PAD_BUTTON_TRIANGLE, SDL_CONTROLLER_BUTTON_Y},
                     {ORBIS_PAD_BUTTON_L1, SDL_CONTROLLER_BUTTON_LEFTSHOULDER},
@@ -851,7 +853,13 @@ int main(int argc, char* argv[]) {
                             } else ui.modal_option_idx = (ui.modal_option_idx + 1) % ModalOptionCount(active_items, ui.selected_game_idx);
                         }
                         else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0 && (ui.selected_game_idx % 5) < 4 && ui.selected_game_idx + 1 < game_count) ++ui.selected_game_idx;
-                        else if (ui.current_tab == 3) { if (ui.selected_setting_idx == 0) settings.cover_size = (settings.cover_size == COVER_LARGE) ? COVER_SMALL : static_cast<CoverSize>(static_cast<int>(settings.cover_size) + 1); else settings.theme_index = (settings.theme_index + 1) % static_cast<int>(settings.themes.size()); settings.Save(); }
+                        else if (ui.current_tab == 3) {
+                            if (ui.selected_setting_idx == 0) settings.cover_size = (settings.cover_size == COVER_LARGE) ? COVER_SMALL : static_cast<CoverSize>(static_cast<int>(settings.cover_size) + 1);
+                            else if (ui.selected_setting_idx == 1) settings.theme_index = (settings.theme_index + 1) % static_cast<int>(settings.themes.size());
+                            else if (ui.selected_setting_idx == 2) settings.swap_confirm_buttons = !settings.swap_confirm_buttons;
+                            else settings.sound_enabled = !settings.sound_enabled;
+                            g_ui_sound_enabled = settings.sound_enabled; settings.Save();
+                        }
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_DOWN:
                         if (ui.show_game_modal) {
@@ -861,7 +869,7 @@ int main(int argc, char* argv[]) {
                             } else ui.modal_option_idx = std::min(ModalOptionCount(active_items, ui.selected_game_idx) - 1, ui.modal_option_idx + 1);
                         } else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 5 && ui.selected_game_idx + 5 < game_count)
                             ui.selected_game_idx += 5;
-                        else if (ui.current_tab == 3) ui.selected_setting_idx = std::min(1, ui.selected_setting_idx + 1);
+                        else if (ui.current_tab == 3) ui.selected_setting_idx = std::min(3, ui.selected_setting_idx + 1);
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_UP:
                         if (ui.show_game_modal) {
@@ -876,7 +884,13 @@ int main(int argc, char* argv[]) {
                             if (ui.modal_showing_links) ui.selected_package_idx = std::max(0, ui.selected_package_idx - 1);
                             else ui.modal_option_idx = std::max(0, ui.modal_option_idx - 1);
                         } else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0 && (ui.selected_game_idx % 5) > 0) --ui.selected_game_idx;
-                        else if (ui.current_tab == 3) { if (ui.selected_setting_idx == 0) settings.cover_size = (settings.cover_size == COVER_SMALL) ? COVER_LARGE : static_cast<CoverSize>(static_cast<int>(settings.cover_size) - 1); else settings.theme_index = (settings.theme_index + static_cast<int>(settings.themes.size()) - 1) % static_cast<int>(settings.themes.size()); settings.Save(); }
+                        else if (ui.current_tab == 3) {
+                            if (ui.selected_setting_idx == 0) settings.cover_size = (settings.cover_size == COVER_SMALL) ? COVER_LARGE : static_cast<CoverSize>(static_cast<int>(settings.cover_size) - 1);
+                            else if (ui.selected_setting_idx == 1) settings.theme_index = (settings.theme_index + static_cast<int>(settings.themes.size()) - 1) % static_cast<int>(settings.themes.size());
+                            else if (ui.selected_setting_idx == 2) settings.swap_confirm_buttons = !settings.swap_confirm_buttons;
+                            else settings.sound_enabled = !settings.sound_enabled;
+                            g_ui_sound_enabled = settings.sound_enabled; settings.Save();
+                        }
                         break;
                     case SDL_CONTROLLER_BUTTON_START:
                         ui.current_tab = 2;
@@ -923,8 +937,13 @@ int main(int argc, char* argv[]) {
                         } else if (ui.current_tab == 3) {
                             if (ui.selected_setting_idx == 0)
                                 settings.cover_size = (settings.cover_size == COVER_LARGE) ? COVER_SMALL : static_cast<CoverSize>(static_cast<int>(settings.cover_size) + 1);
-                            else
+                            else if (ui.selected_setting_idx == 1)
                                 settings.theme_index = (settings.theme_index + 1) % static_cast<int>(settings.themes.size());
+                            else if (ui.selected_setting_idx == 2)
+                                settings.swap_confirm_buttons = !settings.swap_confirm_buttons;
+                            else
+                                settings.sound_enabled = !settings.sound_enabled;
+                            g_ui_sound_enabled = settings.sound_enabled;
                             settings.Save();
                         }
                         break;
