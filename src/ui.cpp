@@ -306,7 +306,7 @@ static void RenderCategoryBar(SDL_Renderer* renderer, const StoreUI& ui, const T
         DrawRect(renderer,x,y,w,h,active?SDL_Color{0,230,255,180}:SDL_Color{255,255,255,38},false);
         DrawText(renderer,x+10,y+12,labels[i],1,active?SDL_Color{255,255,255,255}:SDL_Color{165,190,220,255});
     }
-    DrawText(renderer,SCREEN_WIDTH-360,y+12,"SHARE: NEXT CATEGORY",1,{135,185,220,255});
+    DrawText(renderer,SCREEN_WIDTH-360,y+12,"R3: NEXT CATEGORY",1,{135,185,220,255});
 }
 
 // رسم شبكة الألعاب الاحترافية ببطاقات زجاجية وتوهج نيون
