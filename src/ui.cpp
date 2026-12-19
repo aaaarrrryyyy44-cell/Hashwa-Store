@@ -432,7 +432,9 @@ void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const
             DrawRect(renderer,mx+60,ry,mw-500,88,selected?SDL_Color{0,242,254,230}:SDL_Color{255,255,255,35},false);
             if(lang==LANG_AR) DrawArabicAsset(renderer,is_app?"ui_action_app":arabic_actions[i],mx+90,ry+10,mw-690,64);
             else DrawText(renderer,mx+90,ry+28,is_app?"DOWNLOAD APP":labels[i],3,{255,255,255,255});
-            const bool available=i==0?!game.base_packages.empty():(i==1?!game.update_packages.empty():!links.empty());
+            bool has_dlc_links=false;
+            for(const auto& dlc:game.dlcs) has_dlc_links=has_dlc_links||!dlc.url.empty();
+            const bool available=i==0?!game.base_packages.empty():(i==1?!game.update_packages.empty():has_dlc_links);
             if(lang==LANG_AR) DrawArabicAsset(renderer,available?"ui_available":"ui_not_listed",mx+mw-620,ry+14,260,58);
             else DrawText(renderer,mx+mw-650,ry+32,available?"AVAILABLE":"NO LINKS",2,available?SDL_Color{80,230,170,255}:SDL_Color{150,155,170,255});
             if(selected) DrawRect(renderer,mx+80,ry+18,8,52,{0,242,254,255},true);
