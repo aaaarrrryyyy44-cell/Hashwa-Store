@@ -146,7 +146,8 @@ static void ShutdownNetwork() {
 }
 
 // لا نعتبر الطلب ناجحاً إلا بعد HTTP 200 وقراءة بيانات فعلية دون خطأ.
-static bool HttpDownloadFile(const std::string& url, const std::string& output_path) {
+static bool HttpDownloadFile(const std::string& url, const std::string& output_path,
+                             const std::string& display_name = std::string()) {
     if (g_http_template < 0) return false;
 
     int connId = sceHttpCreateConnectionWithURL(g_http_template, url.c_str(), 1);
@@ -173,20 +174,21 @@ static bool HttpDownloadFile(const std::string& url, const std::string& output_p
             long long last_reported_bytes = 0;
             bool readError = false;
             int readBytes = 0;
-            UpdateDownloadProgress(output_path, 0, static_cast<long long>(content_length));
+            const std::string progress_name = display_name.empty() ? "Store data" : display_name;
+            UpdateDownloadProgress(progress_name, 0, static_cast<long long>(content_length));
             while ((readBytes = sceHttpReadData(reqId, buffer, sizeof(buffer))) > 0) {
                 file.write(reinterpret_cast<const char*>(buffer), readBytes);
                 if (!file.good()) { readError = true; break; }
                 totalBytes += readBytes;
                 if (totalBytes - last_reported_bytes >= 1024 * 1024) {
-                    UpdateDownloadProgress(output_path, totalBytes, static_cast<long long>(content_length));
+                    UpdateDownloadProgress(progress_name, totalBytes, static_cast<long long>(content_length));
                     last_reported_bytes = totalBytes;
                 }
             }
             file.close();
             if (content_length > 0 && totalBytes != static_cast<long long>(content_length))
                 readError = true;
-            UpdateDownloadProgress(output_path, totalBytes, static_cast<long long>(content_length));
+            UpdateDownloadProgress(progress_name, totalBytes, static_cast<long long>(content_length));
             success = !readError && readBytes == 0 && totalBytes > 0;
             if (!success) remove(output_path.c_str());
         }
@@ -198,8 +200,8 @@ static bool HttpDownloadFile(const std::string& url, const std::string& output_p
 }
 
 // تحميل ملفات PKG يستخدم اتصال المكتبة نفسه بعد تهيئته.
-bool DownloadPkgFile(const std::string& url, const std::string& output_path) {
-    return HttpDownloadFile(url, output_path);
+bool DownloadPkgFile(const std::string& url, const std::string& output_path, const std::string& display_name) {
+    return HttpDownloadFile(url, output_path, display_name);
 }
 
 // تثبيت PKG عبر خدمة النظام BGFT مثل مثبت GoldHEN؛ لا يحذف أي تطبيق موجود.
@@ -315,7 +317,7 @@ static void UpdateDownloadProgress(const std::string& title, long long received,
 
 static void* DownloadInstallWorker(void* opaque) {
     DownloadTaskData* task = static_cast<DownloadTaskData*>(opaque);
-    if (DownloadPkgFile(task->url, task->path)) {
+    if (DownloadPkgFile(task->url, task->path, task->title)) {
         std::string error;
         if (InstallPkgOnPS4(task->path, task->title, error))
             SetDownloadStatus("Installation started: " + task->title);
