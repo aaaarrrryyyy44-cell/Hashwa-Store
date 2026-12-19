@@ -32,6 +32,8 @@ static bool g_asset_stop = false;
 static SDL_Renderer* g_asset_renderer = nullptr;
 static uint64_t g_asset_frame = 0;
 static uint64_t g_asset_touch_clock = 0;
+static SDL_Texture* g_font_atlas = nullptr;
+static SDL_Renderer* g_font_renderer = nullptr;
 static const size_t kTextureCacheLimit = 64;
 
 static void* AssetLoaderThread(void*) {
@@ -159,6 +161,9 @@ void ShutdownStoreUIResources(SDL_Renderer* renderer) {
     g_asset_last_used.clear();
     g_asset_failed.clear();
     g_asset_renderer = nullptr;
+    if(g_font_atlas) SDL_DestroyTexture(g_font_atlas);
+    g_font_atlas=nullptr;
+    g_font_renderer=nullptr;
     (void)renderer;
 }
 
@@ -171,13 +176,12 @@ static bool ContainsArabic(const std::string& value) {
     return false;
 }
 static void DrawText(SDL_Renderer* renderer,int x,int y,const std::string& value,int scale,SDL_Color color){
-    static SDL_Texture* atlas=nullptr; static SDL_Renderer* owner=nullptr;
-    if(owner!=renderer){if(atlas)SDL_DestroyTexture(atlas);atlas=nullptr;owner=renderer;}
-    if(!atlas){SDL_Surface* s=SDL_LoadBMP("/app0/assets/font_atlas.bmp");if(s){SDL_SetColorKey(s,SDL_TRUE,SDL_MapRGB(s->format,0,0,0));atlas=SDL_CreateTextureFromSurface(renderer,s);SDL_FreeSurface(s);if(atlas)SDL_SetTextureBlendMode(atlas,SDL_BLENDMODE_BLEND);}}
-    if(!atlas)return;
+    if(g_font_renderer!=renderer){if(g_font_atlas)SDL_DestroyTexture(g_font_atlas);g_font_atlas=nullptr;g_font_renderer=renderer;}
+    if(!g_font_atlas){SDL_Surface* s=SDL_LoadBMP("/app0/assets/font_atlas.bmp");if(s){SDL_SetColorKey(s,SDL_TRUE,SDL_MapRGB(s->format,0,0,0));g_font_atlas=SDL_CreateTextureFromSurface(renderer,s);SDL_FreeSurface(s);if(g_font_atlas)SDL_SetTextureBlendMode(g_font_atlas,SDL_BLENDMODE_BLEND);}}
+    if(!g_font_atlas)return;
     const std::string display=ContainsArabic(value)?ShapeArabicText(value):value;
     const std::vector<uint32_t> cps=hashwa_arabic::decode(display);
-    SDL_SetTextureColorMod(atlas,color.r,color.g,color.b);SDL_SetTextureAlphaMod(atlas,color.a);
+    SDL_SetTextureColorMod(g_font_atlas,color.r,color.g,color.b);SDL_SetTextureAlphaMod(g_font_atlas,color.a);
     int cursor=x;
     for(uint32_t cp:cps){
         int index=-1,advance=8*scale,w=8*scale,h=10*scale;
@@ -187,7 +191,7 @@ static void DrawText(SDL_Renderer* renderer,int x,int y,const std::string& value
         else if(cp>=0xFE70&&cp<=0xFEFF){index=95+42+21+int(cp-0xFE70);advance=13*scale;w=13*scale;h=16*scale;}
         else {cursor+=8*scale;continue;}
         SDL_Rect src={(index%16)*24,(index/16)*32,24,32};
-        SDL_Rect dst={cursor,y,w,h};SDL_RenderCopy(renderer,atlas,&src,&dst);cursor+=advance;
+        SDL_Rect dst={cursor,y,w,h};SDL_RenderCopy(renderer,g_font_atlas,&src,&dst);cursor+=advance;
     }
 }
 // Draw single-line labels at the largest scale that fits the available pixel width.
@@ -228,6 +232,17 @@ static void DrawCoverFit(SDL_Renderer* renderer, SDL_Texture* texture, const SDL
 // تفعيل الشفافية (Alpha Blending) لتأثير الزجاج والتوهج (Glassmorphism & Neon Glow)
 static void EnableBlending(SDL_Renderer* renderer) {
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+}
+
+static void DrawSoftOrb(SDL_Renderer* renderer, int cx, int cy, int radius, SDL_Color color) {
+    for (int y = -radius; y <= radius; y += 3) {
+        const float ratio = 1.0f - (static_cast<float>(y*y) / static_cast<float>(radius*radius));
+        if (ratio <= 0.0f) continue;
+        const int half = static_cast<int>(radius * std::sqrt(ratio));
+        const Uint8 alpha = static_cast<Uint8>(static_cast<float>(color.a) * ratio * 0.22f);
+        SDL_SetRenderDrawColor(renderer,color.r,color.g,color.b,alpha);
+        SDL_RenderDrawLine(renderer,cx-half,cy+y,cx+half,cy+y);
+    }
 }
 
 // رسم مستطيل مع دعم الشفافية
@@ -296,12 +311,8 @@ void RenderOrbisBackground(SDL_Renderer* renderer, const GameItem* selected_game
         const float phase = t + i * 1.2566f;
         const int cx = static_cast<int>(SCREEN_WIDTH * (0.5f + 0.42f * std::sin(phase * 0.72f + i)));
         const int cy = static_cast<int>(SCREEN_HEIGHT * (0.5f + 0.34f * std::cos(phase * 0.53f + i * 0.7f)));
-        const int radius = 65 + (i % 3) * 24;
-        for (int ring = 3; ring >= 1; --ring)
-            DrawRect(renderer, cx - radius * ring / 3, cy - radius * ring / 3,
-                     radius * 2 * ring / 3, radius * 2 * ring / 3,
-                     i % 2 ? SDL_Color{80, 55, 190, static_cast<Uint8>(5 + ring * 2)}
-                           : SDL_Color{0, 155, 220, static_cast<Uint8>(5 + ring * 2)}, true);
+        const int radius = 48 + (i % 3) * 12;
+        DrawSoftOrb(renderer,cx,cy,radius,i%2?SDL_Color{105,75,220,42}:SDL_Color{0,175,235,48});
     }
     if (!state.from_path.empty() && state.blend < 1.0f) {
         SDL_Texture* previous = GetCachedTexture(renderer, state.from_path);
@@ -445,12 +456,22 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
     }
     const int first = (ui.selected_game_idx / page_size) * page_size;
     const int visible = std::min(page_size, static_cast<int>(games.size()) - first);
+    static int previous_page=-1;
+    static int previous_category=-1;
+    static float page_slide=0.0f;
+    if(previous_page!=first/page_size || previous_category!=ui.selected_category){
+        if(previous_page>=0) page_slide=(first/page_size>previous_page/page_size || ui.selected_category!=previous_category)?95.0f:-95.0f;
+        previous_page=first;
+        previous_category=ui.selected_category;
+    }
+    page_slide += (0.0f-page_slide)*(1.0f-std::exp(-std::max(0.0f,std::min(dt,0.05f))*10.0f));
+    const int slide_x=static_cast<int>(page_slide);
     const Uint32 tick = SDL_GetTicks();
     const float frame_dt = std::max(0.0f, std::min(dt, 0.05f));
     for (int slot=0; slot<visible; ++slot) {
         const int index=first+slot;
         const GameItem& game=games[index];
-        const int base_x=start_x+(slot%columns)*(card_w+gap_x);
+        const int base_x=start_x+(slot%columns)*(card_w+gap_x)+slide_x;
         const int base_y=start_y+(slot/columns)*(card_h+gap_y);
         const bool selected=index==ui.selected_game_idx;
         float& scale=card_scales[game.id];
