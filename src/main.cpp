@@ -678,7 +678,11 @@ int main(int argc, char* argv[]) {
 
     // 2. تحميل إعدادات المستخدم المحفوظة (اللغة، اللون، حجم الأغلفة)
     StoreSettings settings;
-    settings.Load(); // Respect the saved language and theme; never overwrite user preferences at startup.
+    settings.Load();
+    // Arabic is intentionally disabled in this release until font shaping and RTL
+    // navigation are verified on the target console. Preserve theme/cover settings.
+    settings.current_lang = LANG_EN;
+    settings.Save();
 
     StoreUI ui;
     std::string cached_search_query;
