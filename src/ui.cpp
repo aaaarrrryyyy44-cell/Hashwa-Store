@@ -232,6 +232,8 @@ static void RenderSearchPanel(SDL_Renderer* renderer, const StoreUI& ui, Languag
     } else {
         DrawText(renderer, x + 18, y + 17, "SEARCH / TITLE / APP / ID:", 2, {125,210,245,255});
         DrawText(renderer, x + 590, y + 15, ui.search_query.empty() ? "TRIANGLE: SEARCH" : ui.search_query, 2, {255,255,255,255});
+        DrawText(renderer, x + 1320, y + 17, ui.downloadable_only ? "SQUARE: PKG ONLY" : "SQUARE: ALL TITLES", 1,
+                 ui.downloadable_only ? SDL_Color{100,235,185,255} : SDL_Color{145,175,205,255});
     }
     if (lang == LANG_AR && !ui.search_query.empty())
         DrawText(renderer, x + 1010, y + 15, ui.search_query, 2, {255,255,255,255});
