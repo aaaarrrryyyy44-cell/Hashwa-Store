@@ -13,7 +13,7 @@
 
 class StoreSettings {
 public:
-    Language current_lang = LANG_EN;        // English-first release; Arabic assets remain for later.
+    Language current_lang = LANG_AR;        // English-first release; Arabic assets remain for later.
     int theme_index = 0;                    // اللون الافتراضي: أزرق بلاي ستيشن
     CoverSize cover_size = COVER_MEDIUM;    // الحجم الافتراضي للأغلفة: متوسط
     std::vector<ThemeColor> themes;
