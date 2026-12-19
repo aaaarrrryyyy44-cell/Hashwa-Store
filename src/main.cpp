@@ -236,52 +236,79 @@ static void ShutdownNetwork() {
 
 // لا نعتبر الطلب ناجحاً إلا بعد HTTP 200 وقراءة بيانات فعلية دون خطأ.
 static bool HttpDownloadFile(const std::string& url, const std::string& output_path,
-                             const std::string& display_name = std::string()) {
+                             const std::string& display_name, std::string& failure_reason) {
+    failure_reason = "Network setup is unavailable";
     if (g_http_template < 0) return false;
 
     int connId = sceHttpCreateConnectionWithURL(g_http_template, url.c_str(), 1);
-    if (connId < 0) return false;
+    if (connId < 0) {
+        failure_reason = "Could not open the download connection";
+        return false;
+    }
 
     int reqId = sceHttpCreateRequestWithURL(connId, ORBIS_METHOD_GET, url.c_str(), 0);
     if (reqId < 0) {
+        failure_reason = "Could not create the download request";
         sceHttpDeleteConnection(connId);
         return false;
     }
 
     bool success = false;
     int statusCode = 0;
-    if (sceHttpSendRequest(reqId, NULL, 0) >= 0 &&
-        sceHttpGetStatusCode(reqId, &statusCode) >= 0 && statusCode == 200) {
+    const int send_result = sceHttpSendRequest(reqId, NULL, 0);
+    if (send_result < 0) {
+        failure_reason = "Connection failed. Check the PS4 network settings";
+    } else if (sceHttpGetStatusCode(reqId, &statusCode) < 0) {
+        failure_reason = "The server did not return an HTTP status";
+    } else if (statusCode != 200 && statusCode != 206) {
+        failure_reason = "Server response: HTTP " + std::to_string(statusCode);
+    } else {
         int32_t length_result = -1;
         size_t content_length = 0;
         if (sceHttpGetResponseContentLength(reqId, &length_result, &content_length) < 0 ||
             length_result != 0) content_length = 0;
+
         std::ofstream file(output_path.c_str(), std::ios::binary | std::ios::trunc);
-        if (file.is_open()) {
+        if (!file.is_open()) {
+            failure_reason = "Cannot save the file. Check free storage";
+        } else {
             unsigned char buffer[32768];
             long long totalBytes = 0;
             long long last_reported_bytes = 0;
             bool readError = false;
             int readBytes = 0;
-            const std::string progress_name = display_name;
-            if (!progress_name.empty())
-                UpdateDownloadProgress(progress_name, 0, static_cast<long long>(content_length));
+            if (!display_name.empty())
+                UpdateDownloadProgress(display_name, 0, static_cast<long long>(content_length));
             while ((readBytes = sceHttpReadData(reqId, buffer, sizeof(buffer))) > 0) {
                 file.write(reinterpret_cast<const char*>(buffer), readBytes);
                 if (!file.good()) { readError = true; break; }
                 totalBytes += readBytes;
-                if (!progress_name.empty() && totalBytes - last_reported_bytes >= 1024 * 1024) {
-                    UpdateDownloadProgress(progress_name, totalBytes, static_cast<long long>(content_length));
+                if (!display_name.empty() && totalBytes - last_reported_bytes >= 1024 * 1024) {
+                    UpdateDownloadProgress(display_name, totalBytes, static_cast<long long>(content_length));
                     last_reported_bytes = totalBytes;
                 }
             }
             file.close();
+            if (readBytes < 0) readError = true;
             if (content_length > 0 && totalBytes != static_cast<long long>(content_length))
                 readError = true;
-            if (!progress_name.empty())
-                UpdateDownloadProgress(progress_name, totalBytes, static_cast<long long>(content_length));
-            success = !readError && readBytes == 0 && totalBytes > 0;
+
+            if (!readError && readBytes == 0 && totalBytes >= 4) {
+                std::ifstream header_file(output_path.c_str(), std::ios::binary);
+                unsigned char magic[4] = {};
+                header_file.read(reinterpret_cast<char*>(magic), sizeof(magic));
+                success = header_file.gcount() == 4 && magic[0] == 0x7f &&
+                          magic[1] == 0x43 && magic[2] == 0x4e && magic[3] == 0x54;
+                if (!success) failure_reason = "Source did not return a PS4 PKG file";
+            } else if (readError || readBytes != 0) {
+                failure_reason = "Transfer interrupted. Check connection and retry";
+            } else {
+                failure_reason = "The downloaded file is empty";
+            }
+
             if (!success) remove(output_path.c_str());
+            if (!display_name.empty())
+                UpdateDownloadProgress(display_name, totalBytes, static_cast<long long>(content_length));
         }
     }
 
@@ -290,9 +317,10 @@ static bool HttpDownloadFile(const std::string& url, const std::string& output_p
     return success;
 }
 
-// تحميل ملفات PKG يستخدم اتصال المكتبة نفسه بعد تهيئته.
-bool DownloadPkgFile(const std::string& url, const std::string& output_path, const std::string& display_name) {
-    return HttpDownloadFile(url, output_path, display_name);
+// Download only a verified PS4 PKG; HTML confirmation pages and error pages are rejected.
+bool DownloadPkgFile(const std::string& url, const std::string& output_path,
+                     const std::string& display_name, std::string& failure_reason) {
+    return HttpDownloadFile(url, output_path, display_name, failure_reason);
 }
 
 // تثبيت PKG عبر خدمة النظام BGFT مثل مثبت GoldHEN؛ لا يحذف أي تطبيق موجود.
@@ -423,15 +451,16 @@ static void UpdateDownloadProgress(const std::string& title, long long received,
 static void* DownloadInstallWorker(void* opaque) {
     DownloadTaskData* task = static_cast<DownloadTaskData*>(opaque);
     SetDownloadStatus("Downloading: " + task->title);
-    if (DownloadPkgFile(task->url, task->path, task->title)) {
-        std::string error;
-        if (InstallPkgOnPS4(task->path, task->title, error))
-            SetDownloadStatus("Installation started: " + task->title);
+    std::string download_error;
+    if (DownloadPkgFile(task->url, task->path, task->title, download_error)) {
+        std::string install_error;
+        if (InstallPkgOnPS4(task->path, task->title, install_error))
+            SetDownloadStatus("Install queued: " + task->title);
         else
-            SetDownloadStatus("Downloaded, install not started: " + error);
+            SetDownloadStatus("Install blocked: " + install_error);
     } else {
         remove(task->path.c_str());
-        SetDownloadStatus("Download failed or incomplete - check source and internet");
+        SetDownloadStatus("Download stopped: " + download_error);
     }
     pthread_mutex_lock(&g_download_mutex);
     g_download_active = false;
