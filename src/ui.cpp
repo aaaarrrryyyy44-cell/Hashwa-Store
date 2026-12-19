@@ -263,12 +263,25 @@ static void RenderSearchPanel(SDL_Renderer* renderer, const StoreUI& ui, Languag
     else DrawText(renderer, 190, 970, "CROSS: TYPE   CIRCLE: BACKSPACE   OPTIONS: DONE", 2, {155,205,235,255});
 }
 
+static void RenderCategoryBar(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme) {
+    static const char* labels[] = {"ALL","ACTION","ADVENTURE","RPG","SHOOTER","HORROR","SPORTS","RACING","STRATEGY","SURVIVAL","PLATFORMER","OTHER"};
+    const int count=12, x0=120, y=180, w=132, h=34, gap=8;
+    for(int i=0;i<count;++i){
+        const int x=x0+i*(w+gap);
+        const bool active=(ui.selected_category==i);
+        DrawRect(renderer,x,y,w,h,active?SDL_Color{theme.primary.r,theme.primary.g,theme.primary.b,225}:SDL_Color{255,255,255,14},true);
+        DrawRect(renderer,x,y,w,h,active?SDL_Color{0,230,255,180}:SDL_Color{255,255,255,38},false);
+        DrawText(renderer,x+10,y+12,labels[i],1,active?SDL_Color{255,255,255,255}:SDL_Color{165,190,220,255});
+    }
+    DrawText(renderer,SCREEN_WIDTH-360,y+12,"SHARE: NEXT CATEGORY",1,{135,185,220,255});
+}
+
 // رسم شبكة الألعاب الاحترافية ببطاقات زجاجية وتوهج نيون
 void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games, Language lang) {
     // Poster-first horizontal shelves: large artwork, title underneath, two rows per page.
     const int card_w = 330, card_h = 322, gap_x = 18, gap_y = 18, columns = 5, page_size = 10;
     const int start_x = (SCREEN_WIDTH - (columns * card_w + (columns - 1) * gap_x)) / 2;
-    const int start_y = 194;
+    const int start_y = 224;
     static std::map<std::string, SDL_Texture*> cache;
     static SDL_Renderer* cache_renderer = nullptr;
     if (cache_renderer != renderer) { for (auto& entry : cache) SDL_DestroyTexture(entry.second); cache.clear(); cache_renderer = renderer; }
@@ -428,6 +441,7 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
 
     if (ui.current_tab == 0 || ui.current_tab == 1) {
         RenderSearchPanel(renderer, ui, lang);
+        RenderCategoryBar(renderer, ui, theme);
         RenderGamesGrid(renderer, ui, theme, cover_size, active_items, lang);
     } else if (ui.current_tab == 2) {
         DrawRect(renderer,100,176,SCREEN_WIDTH-200,690,{8,14,27,238},true);
