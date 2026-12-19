@@ -483,7 +483,7 @@ void RenderFooterBar(SDL_Renderer* renderer, Language lang) {
 }
 
 // دالة الرسم الرئيسية التي تُستدعى داخل حلقة main.cpp
-void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games, const std::vector<GameItem>& apps, Language lang, const std::string& download_status, const std::vector<std::string>& downloaded_packages, bool network_online) {
+void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games, const std::vector<GameItem>& apps, Language lang, const std::string& download_status, const std::vector<std::string>& downloaded_packages, bool network_online, bool modal_showing_links, int selected_package_idx, const std::vector<PackageLink>& modal_links) {
     EnableBlending(renderer);
     const std::vector<GameItem>& active_items = (ui.current_tab == 1) ? apps : games;
     const GameItem* selected_game = (!active_items.empty() && ui.selected_game_idx >= 0 && ui.selected_game_idx < static_cast<int>(active_items.size()))
@@ -586,7 +586,7 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
 
     if (ui.show_game_modal) {
         if (!active_items.empty() && ui.selected_game_idx >= 0 && ui.selected_game_idx < static_cast<int>(active_items.size()))
-            RenderCinematicModal(renderer, theme, active_items[ui.selected_game_idx], ui.modal_option_idx, lang);
+            RenderCinematicModal(renderer, theme, active_items[ui.selected_game_idx], ui.modal_option_idx, modal_showing_links, selected_package_idx, modal_links, lang);
     }
 
     RenderFooterBar(renderer, lang);
