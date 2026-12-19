@@ -458,7 +458,7 @@ void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const
                 DrawRect(renderer,mx+60,ry,mw-500,76,selected?SDL_Color{0,242,254,220}:SDL_Color{255,255,255,30},false);
                 const std::string name=links[index].name.empty()?"Package "+std::to_string(index+1):links[index].name;
                 DrawText(renderer,mx+92,ry+15,name.substr(0,54),3,{245,248,255,255});
-                if(!links[index].size.empty()) DrawText(renderer,mx+92,ry+49,"SIZE "+links[index].size.substr(0,24),1,{150,190,220,255});
+                DrawText(renderer,mx+92,ry+49,links[index].url.substr(0,78),1,{150,190,220,255});
                 DrawText(renderer,mx+mw-650,ry+27,"CROSS: DOWNLOAD",1,selected?SDL_Color{90,225,255,255}:SDL_Color{150,175,200,255});
             }
             if(links.size()>4) DrawText(renderer,mx+70,my+mh-105,"UP / DOWN TO SCROLL  "+std::to_string(selected_link+1)+"/"+std::to_string(links.size()),2,{155,190,220,255});
