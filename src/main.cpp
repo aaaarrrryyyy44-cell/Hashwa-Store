@@ -127,7 +127,7 @@ static const std::vector<PackageLink>& GetPackageLinks(const GameItem& game, int
     if (category == 0) return game.base_packages;
     if (category == 1) return game.update_packages;
     if (category == 2) {
-        static thread_local std::vector<PackageLink> dlc_links;
+        static std::vector<PackageLink> dlc_links;
         dlc_links.clear();
         for (const auto& dlc : game.dlcs)
             if (!dlc.url.empty()) dlc_links.push_back({dlc.name_en.empty() ? dlc.name_ar : dlc.name_en, dlc.url, dlc.size});
