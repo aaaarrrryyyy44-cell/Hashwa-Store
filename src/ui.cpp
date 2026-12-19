@@ -375,7 +375,7 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
     DrawText(renderer,SCREEN_WIDTH-260,SCREEN_HEIGHT-96,"PAGE "+std::to_string(first/page_size+1)+" / "+std::to_string(pages),2,{150,190,220,255});
 }
 // رسم نافذة التفاصيل السينمائية (Cinematic Modal) عند الضغط على X
-void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const GameItem& game, int selected_option, Language lang) {
+void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const GameItem& game, int selected_option, bool showing_links, int selected_link, const std::vector<PackageLink>& links, Language lang) {
     // تعتيم الخلفية
     DrawRect(renderer, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, {3, 5, 12, 220}, true);
 
@@ -422,26 +422,46 @@ void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const
     const char* labels[3] = {"BASE GAME", "GAME UPDATE", "DLC / ADD-ONS"};
     const char* arabic_actions[3] = {"ui_action_base", "ui_action_update", "ui_action_dlc"};
     const int action_count = is_app ? 1 : 3;
-    for (int i = 0; i < action_count; i++) {
-        int ry = my + 335 + i * 105;
-        const bool selected = (i == selected_option) || (i == 2 && selected_option >= 2);
-        DrawRect(renderer, mx + 60, ry, mw - 500, 82, selected ? SDL_Color{20,55,92,220} : SDL_Color{255,255,255,16}, true);
-        DrawRect(renderer, mx + 60, ry, mw - 500, 82, selected ? SDL_Color{0,242,254,220} : SDL_Color{255,255,255,35}, false);
-        if (lang == LANG_AR) DrawArabicAsset(renderer, is_app ? "ui_action_app" : arabic_actions[i], mx + 90, ry + 8, mw - 690, 62);
-        else DrawText(renderer, mx + 90, ry + 25, is_app ? "DOWNLOAD APP" : labels[i], 3, {255,255,255,255});
-        if (i == 2 && !game.dlcs.empty()) {
-            const int dlc_index = std::max(0, std::min(selected_option - 2, static_cast<int>(game.dlcs.size()) - 1));
-            const std::string dlc_name = game.dlcs[dlc_index].name_en.empty() ? game.dlcs[dlc_index].name_ar : game.dlcs[dlc_index].name_en;
-            DrawText(renderer, mx + 90, ry + 54, dlc_name.substr(0, 28), 2, {170,205,235,255});
+
+    if (!showing_links) {
+        DrawText(renderer,mx+70,my+320,"SELECT PACKAGE TYPE",2,{120,210,245,255});
+        for (int i=0;i<action_count;i++) {
+            const int ry=my+365+i*112;
+            const bool selected=i==selected_option;
+            DrawRect(renderer,mx+60,ry,mw-500,88,selected?SDL_Color{20,55,92,235}:SDL_Color{255,255,255,16},true);
+            DrawRect(renderer,mx+60,ry,mw-500,88,selected?SDL_Color{0,242,254,230}:SDL_Color{255,255,255,35},false);
+            if(lang==LANG_AR) DrawArabicAsset(renderer,is_app?"ui_action_app":arabic_actions[i],mx+90,ry+10,mw-690,64);
+            else DrawText(renderer,mx+90,ry+28,is_app?"DOWNLOAD APP":labels[i],3,{255,255,255,255});
+            const bool available=i==0?!game.base_packages.empty():(i==1?!game.update_packages.empty():!links.empty());
+            if(lang==LANG_AR) DrawArabicAsset(renderer,available?"ui_available":"ui_not_listed",mx+mw-620,ry+14,260,58);
+            else DrawText(renderer,mx+mw-650,ry+32,available?"AVAILABLE":"NO LINKS",2,available?SDL_Color{80,230,170,255}:SDL_Color{150,155,170,255});
+            if(selected) DrawRect(renderer,mx+80,ry+18,8,52,{0,242,254,255},true);
         }
-        bool has_dlc_package = false;
-        for (const auto& dlc : game.dlcs) has_dlc_package = has_dlc_package || !dlc.url.empty();
-        const bool available = (i == 0) ? !game.base_pkg.empty() :
-                               (i == 1) ? !game.update_pkg.empty() : has_dlc_package;
-        if (lang == LANG_AR) DrawArabicAsset(renderer, available ? "ui_available" : "ui_not_listed", mx + mw - 620, ry + 12, 260, 58);
-        else DrawText(renderer, mx + mw - 650, ry + 30, available ? "AVAILABLE" : "NOT LISTED", 2,
-                      available ? SDL_Color{80,230,170,255} : SDL_Color{150,155,170,255});
-        DrawRect(renderer, mx + 80, ry + 16, 8, 50, selected ? SDL_Color{0,242,254,255} : SDL_Color{100,110,130,180}, true);
+        if(lang==LANG_AR) DrawArabicAsset(renderer,"ui_footer_select",mx+70,my+mh-92,300,54);
+        else DrawText(renderer,mx+70,my+mh-65,"CROSS: OPEN LINKS     CIRCLE: BACK",2,{170,205,235,255});
+    } else {
+        const char* type_label=selected_option==0?"BASE GAME LINKS":(selected_option==1?"UPDATE LINKS":"DLC LINKS");
+        DrawText(renderer,mx+70,my+320,type_label,3,{120,210,245,255});
+        if(links.empty()) {
+            DrawRect(renderer,mx+60,my+370,mw-500,112,{255,255,255,12},true);
+            DrawText(renderer,mx+95,my+410,"NO PACKAGE LINKS AVAILABLE",3,{165,180,200,255});
+        } else {
+            const int visible=std::min(4,static_cast<int>(links.size()));
+            const int first=std::max(0,std::min(selected_link-3,static_cast<int>(links.size())-visible));
+            for(int row=0;row<visible;row++) {
+                const int index=first+row;
+                const int ry=my+365+row*92;
+                const bool selected=index==selected_link;
+                DrawRect(renderer,mx+60,ry,mw-500,76,selected?SDL_Color{20,55,92,235}:SDL_Color{255,255,255,14},true);
+                DrawRect(renderer,mx+60,ry,mw-500,76,selected?SDL_Color{0,242,254,220}:SDL_Color{255,255,255,30},false);
+                const std::string name=links[index].name.empty()?"Package "+std::to_string(index+1):links[index].name;
+                DrawText(renderer,mx+92,ry+15,name.substr(0,54),3,{245,248,255,255});
+                if(!links[index].size.empty()) DrawText(renderer,mx+92,ry+49,"SIZE "+links[index].size.substr(0,24),1,{150,190,220,255});
+                DrawText(renderer,mx+mw-650,ry+27,"CROSS: DOWNLOAD",1,selected?SDL_Color{90,225,255,255}:SDL_Color{150,175,200,255});
+            }
+            if(links.size()>4) DrawText(renderer,mx+70,my+mh-105,"UP / DOWN TO SCROLL  "+std::to_string(selected_link+1)+"/"+std::to_string(links.size()),2,{155,190,220,255});
+        }
+        DrawText(renderer,mx+70,my+mh-65,"CIRCLE: BACK TO PACKAGE TYPES",2,{170,205,235,255});
     }
 }
 
