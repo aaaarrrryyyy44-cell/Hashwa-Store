@@ -562,30 +562,29 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
             DrawText(renderer,170,220,"SYSTEM SETTINGS",4,{250,252,255,255});
             DrawText(renderer,170,282,"Use the D-pad to select and adjust each option.",2,{145,185,220,255});
         }
-        // Horizontal settings cards: both configurable options stay on one row.
-        const int card_y=390, card_h=230, card_gap=28;
-        const int card_x[2]={170, 170 + (SCREEN_WIDTH-340-card_gap)/2 + card_gap};
-        const int card_w=(SCREEN_WIDTH-340-card_gap)/2;
-        const std::string values[2]={
+        // Four focused settings cards: size, accent, confirm-button mapping and sound.
+        const int card_w=760, card_h=150, card_gap=34, card_x[2]={170, 170+card_w+card_gap};
+        const int card_y[2]={365, 535};
+        const std::string values[4]={
             cover_size==COVER_SMALL?"SMALL":(cover_size==COVER_LARGE?"LARGE":"MEDIUM"),
-            theme.name_en
+            theme.name_en,
+            swap_confirm_buttons ? "CIRCLE CONFIRMS" : "CROSS CONFIRMS",
+            sound_enabled ? "ON" : "OFF"
         };
-        const char* labels[2]={"GAME COVER SIZE","ACCENT COLOR THEME"};
-        for(int i=0;i<2;++i){
+        const char* labels[4]={"GAME COVER SIZE","ACCENT COLOR THEME","CONFIRM BUTTON","UI SOUND"};
+        for(int i=0;i<4;++i){
+            const int x=card_x[i%2], y=card_y[i/2];
             const bool active=ui.selected_setting_idx==i;
-            DrawRect(renderer,card_x[i],card_y,card_w,card_h,active?SDL_Color{18,55,88,245}:SDL_Color{255,255,255,12},true);
-            DrawRect(renderer,card_x[i],card_y,card_w,card_h,active?SDL_Color{theme.primary.r,theme.primary.g,theme.primary.b,220}:SDL_Color{255,255,255,38},false);
-            if(lang==LANG_AR) DrawArabicAsset(renderer,i==0?"ui_settings_cover":"ui_settings_theme",card_x[i]+26,card_y+24,card_w-52,58);
-            else DrawText(renderer,card_x[i]+30,card_y+34,labels[i],3,{235,242,252,255});
-            if(lang==LANG_AR) DrawArabicAsset(renderer,"ui_settings_controls",card_x[i]+26,card_y+82,card_w-52,52);
-            else DrawText(renderer,card_x[i]+30,card_y+88,"LEFT / RIGHT TO CHANGE",2,{135,185,220,255});
-            DrawText(renderer,card_x[i]+30,card_y+150,"< "+values[i]+" >",4,active?SDL_Color{90,225,255,255}:SDL_Color{220,230,245,255});
-            if(active) DrawNeonGlow(renderer,card_x[i],card_y,card_w,card_h,SDL_Color{0,205,255,220},SDL_Color{120,90,245,180});
+            DrawRect(renderer,x,y,card_w,card_h,active?SDL_Color{18,55,88,245}:SDL_Color{255,255,255,12},true);
+            DrawRect(renderer,x,y,card_w,card_h,active?SDL_Color{theme.primary.r,theme.primary.g,theme.primary.b,220}:SDL_Color{255,255,255,38},false);
+            DrawText(renderer,x+28,y+28,labels[i],3,{235,242,252,255});
+            DrawText(renderer,x+28,y+82,values[i],3,active?SDL_Color{90,225,255,255}:SDL_Color{220,230,245,255});
+            if(active) DrawNeonGlow(renderer,x,y,card_w,card_h,SDL_Color{0,205,255,220},SDL_Color{120,90,245,180});
         }
-        if(lang==LANG_AR) DrawArabicAsset(renderer,"ui_settings_controls",170,680,1120,64);
+        if(lang==LANG_AR) DrawArabicAsset(renderer,"ui_settings_controls",170,710,1120,64);
         else {
-            DrawText(renderer,170,680,"UP / DOWN: FOCUS CARD     LEFT / RIGHT: CHANGE VALUE",2,{160,195,225,255});
-            DrawText(renderer,170,730,"L1 / R1: SWITCH PAGE     SETTINGS ARE SAVED AUTOMATICALLY",2,{160,195,225,255});
+            DrawText(renderer,170,710,"UP / DOWN: FOCUS     LEFT / RIGHT: CHANGE     SETTINGS AUTO-SAVE",2,{160,195,225,255});
+            DrawText(renderer,170,750,"CONFIRM BUTTON: CROSS / CIRCLE     UI SOUND: ON / OFF",2,{160,195,225,255});
         }
     }
 
