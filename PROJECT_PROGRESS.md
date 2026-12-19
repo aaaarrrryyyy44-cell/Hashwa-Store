@@ -135,3 +135,18 @@ Resume from “Next batch — Batch 2”. Preserve the requirements above and up
 - Final validated build #157, run ID 50346945648, completed successfully. Catalogue validation passed (200 games, 10 apps, 210 unique IDs); package identity validation passed (HSHW00001 / IV0000-HSHW00001_00-HASHWASTORE00001); Arabic/cinematic assets were generated for all 210 entries; inner PFS contains 1,294 files; SFO reports APP_VER/VERSION 01.02.
 - Final artifact: Hashwa-Store-PKG, artifact ID 17248184093, size 243,104,921 bytes, SHA-256 5e79b359e10ecdb46bda675e2ad15b8e168ee0016e208c74870180f612986480. Artifact is attached to Actions run #157 and expires 2027-03-18.
 - Build and package validation are successful. Physical PS4 testing is still pending; do not claim controller, audio, BGFT installation, or display behavior verified on hardware until the user tests the package.
+
+
+## Batch 6 — English-first horizontal catalogue and settings navigation (2026-12-19)
+- Reworked native SDL catalogue cards into wide landscape information cards arranged in two full-width horizontal shelves (five items per page row).
+- Replaced the minimal settings help text with two explicit selectable settings rows: cover size and accent theme. D-pad up/down changes focus; left/right changes the selected value; every change is saved immediately.
+- Set the current release to English-first at startup and disabled the controller language toggle for this build. Existing Arabic shaping/assets remain in the repository for a later, separate validation pass.
+- Kept the existing TITLE_ID / CONTENT_ID unchanged to preserve the update identity.
+- Source changes were committed to main:
+  - UI redesign: bffc7364f651eda20fd0bb7950e71e9354ec9373
+  - Settings focus state: 5cead6ed6db1e22ba4cf4ee8a59e00aba988dfef
+  - English default: 7c537afd5b3cec8c3a6b730e70ab9b0823c438ae
+  - Controller settings navigation: 9be2b7b3b0950f7eabf24ef8c327ebc2650cfecc
+- Static source checks passed for the new shelf renderer, settings focus field, D-pad settings navigation, and English startup override.
+- Build workflow run #228 (ID 50436048419) was queued for the latest commit at checkpoint time. A successful build, artifact validation, and physical PS4 controller/settings test are still required before delivery.
+- Follow-up visual adjustment: constrain long game titles to the available landscape-card text width.
