@@ -3623,5 +3623,6 @@
     }
   ],
   "target_firmware": "13.50",
-  "compatibility_policy": "Apps are listed only when supported_firmware explicitly includes 13.50."
+  "compatibility_policy": "Apps are listed only when supported_firmware explicitly includes 13.50.",
+  "catalogue_note": "FreeSki download test entry; remove after device test if no longer needed."
 }
