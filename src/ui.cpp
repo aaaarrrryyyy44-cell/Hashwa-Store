@@ -260,69 +260,68 @@ static void RenderSearchPanel(SDL_Renderer* renderer, const StoreUI& ui, Languag
 
 // رسم شبكة الألعاب الاحترافية ببطاقات زجاجية وتوهج نيون
 void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games, Language lang) {
-    const int card_w = 320;
-    const int card_h = (cover_size == COVER_SMALL) ? 350 : (cover_size == COVER_LARGE ? 390 : 370);
-    const int gap_x = 18, gap_y = 20, columns = 5, page_size = 10;
+    // Wide horizontal catalogue shelves: two rows of landscape cards spanning the screen.
+    const int card_w = 330, card_h = 322, gap_x = 18, gap_y = 18, columns = 5, page_size = 10;
     const int start_x = (SCREEN_WIDTH - (columns * card_w + (columns - 1) * gap_x)) / 2;
     const int start_y = 194;
-    const SDL_Color purple = {139, 92, 246, 255};
     static std::map<std::string, SDL_Texture*> cache;
     static SDL_Renderer* cache_renderer = nullptr;
     if (cache_renderer != renderer) { for (auto& entry : cache) SDL_DestroyTexture(entry.second); cache.clear(); cache_renderer = renderer; }
     if (games.empty()) {
-        DrawRect(renderer, 300, 330, SCREEN_WIDTH - 600, 260, {12, 20, 36, 225}, true);
-        DrawRect(renderer, 300, 330, SCREEN_WIDTH - 600, 260, {0, 242, 254, 110}, false);
-        DrawText(renderer, 430, 405, "NO TITLES FOUND", 5, {245,248,255,255});
-        DrawText(renderer, 430, 490, "CHECK YOUR SEARCH OR INTERNET CONNECTION", 2, {145,190,225,255});
+        DrawRect(renderer,300,330,SCREEN_WIDTH-600,260,{12,20,36,225},true);
+        DrawRect(renderer,300,330,SCREEN_WIDTH-600,260,{0,190,255,110},false);
+        DrawText(renderer,430,405,"NO TITLES FOUND",5,{245,248,255,255});
+        DrawText(renderer,430,490,"CHECK YOUR SEARCH OR CONNECTION",2,{145,190,225,255});
         return;
     }
     const int first = (ui.selected_game_idx / page_size) * page_size;
-    const int page_count = std::min(page_size, static_cast<int>(games.size()) - first);
+    const int visible = std::min(page_size, static_cast<int>(games.size()) - first);
     const Uint32 tick = SDL_GetTicks();
-    for (int slot = 0; slot < page_count; ++slot) {
-        const int index = first + slot;
-        const GameItem& game = games[index];
-        const int x = start_x + (slot % columns) * (card_w + gap_x);
-        const int base_y = start_y + (slot / columns) * (card_h + gap_y);
-        const bool selected = index == ui.selected_game_idx;
-        const int lift = selected ? 10 + static_cast<int>(std::sin(tick * 0.004) * 3.0) : 0;
-        const int y = base_y - lift;
-        DrawRect(renderer, x + 5, y + 8, card_w, card_h, {0,0,0,115}, true);
-        DrawRect(renderer, x, y, card_w, card_h, selected ? SDL_Color{18,31,54,248} : SDL_Color{13,20,36,238}, true);
-        DrawRect(renderer, x + 1, y + 1, card_w - 2, card_h - 2, {255,255,255, selected ? Uint8(48) : Uint8(22)}, false);
-        const int poster_w = 174;
-        const int poster_h = std::min(244, card_h - 112);
-        SDL_Rect poster = {x + (card_w - poster_w) / 2, y + 13, poster_w, poster_h};
-        DrawRect(renderer, poster.x - 3, poster.y - 3, poster.w + 6, poster.h + 6, {5,9,18,255}, true);
-        SDL_Texture* cover = nullptr;
-        auto it = cache.find(game.id);
-        if (it != cache.end()) cover = it->second;
+    for (int slot=0; slot<visible; ++slot) {
+        const int index=first+slot;
+        const GameItem& game=games[index];
+        const int x=start_x+(slot%columns)*(card_w+gap_x);
+        const int base_y=start_y+(slot/columns)*(card_h+gap_y);
+        const bool selected=index==ui.selected_game_idx;
+        const int lift=selected ? 5+static_cast<int>(std::sin(tick*0.004)*2.0) : 0;
+        const int y=base_y-lift;
+        DrawRect(renderer,x+5,y+8,card_w,card_h,{0,0,0,125},true);
+        DrawRect(renderer,x,y,card_w,card_h,selected?SDL_Color{16,30,52,250}:SDL_Color{10,17,31,242},true);
+        DrawRect(renderer,x+1,y+1,card_w-2,card_h-2,{255,255,255,selected?Uint8(62):Uint8(24)},false);
+        const SDL_Rect art={x+14,y+18,126,184};
+        DrawRect(renderer,art.x-3,art.y-3,art.w+6,art.h+6,{3,7,14,255},true);
+        SDL_Texture* cover=nullptr;
+        auto it=cache.find(game.id);
+        if(it!=cache.end()) cover=it->second;
         else {
-            const std::string path = std::string("/app0/assets/") + game.id + ".bmp";
-            SDL_Surface* surface = SDL_LoadBMP(path.c_str());
-            if (surface) { cover = SDL_CreateTextureFromSurface(renderer, surface); SDL_FreeSurface(surface); if (cover) cache[game.id] = cover; }
+            const std::string path=std::string("/app0/assets/")+game.id+".bmp";
+            SDL_Surface* surface=SDL_LoadBMP(path.c_str());
+            if(surface){cover=SDL_CreateTextureFromSurface(renderer,surface);SDL_FreeSurface(surface);if(cover)cache[game.id]=cover;}
         }
-        if (cover) DrawCoverFit(renderer, cover, poster);
-        else { DrawRect(renderer, poster.x, poster.y, poster.w, poster.h, {22,35,58,255}, true); DrawText(renderer, poster.x + 20, poster.y + poster.h / 2, "HASHWA", 2, {110,190,230,255}); }
-        DrawRect(renderer, poster.x, poster.y, poster.w, poster.h, {255,255,255, selected ? Uint8(90) : Uint8(35)}, false);
-        const int title_y = y + poster_h + 27;
-        if (lang == LANG_AR) DrawArabicAsset(renderer, game.id + "_cardtitle", x + 16, title_y - 5, card_w - 32, 32);
-        else DrawText(renderer, x + 16, title_y, game.title_en.substr(0, 24), 2, {248,250,255,255});
-        DrawRect(renderer, x + 16, title_y + 23, card_w - 32, 1, {255,255,255,32}, true);
-        const std::string meta = (game.size.empty() ? "SIZE N/A" : "SIZE " + game.size.substr(0, 12)) + "   " + (game.version.empty() ? "VERSION N/A" : "V " + game.version.substr(0, 10));
-        DrawText(renderer, x + 16, title_y + 35, meta.substr(0, 42), 1, {155,190,220,255});
-        const bool available = !game.base_pkg.empty();
-        DrawRect(renderer, x + 16, y + card_h - 23, 9, 9, available ? SDL_Color{16,185,129,235} : SDL_Color{100,110,128,190}, true);
-        DrawText(renderer, x + 33, y + card_h - 24, available ? "PACKAGE READY" : "INFO ONLY", 1, available ? SDL_Color{120,235,190,255} : SDL_Color{155,165,180,255});
-        if (selected) {
-            const Uint8 pulse = static_cast<Uint8>(185 + (std::sin(tick * 0.006) + 1.0) * 35.0);
-            DrawNeonGlow(renderer, x, y, card_w, card_h, SDL_Color{0,242,254,pulse}, purple);
-            DrawRect(renderer, x + 8, y + 7, 4, card_h - 14, {0,242,254,220}, true);
+        if(cover) DrawCoverFit(renderer,cover,art);
+        else {DrawRect(renderer,art.x,art.y,art.w,art.h,{22,35,58,255},true);DrawText(renderer,art.x+12,art.y+84,"HASHWA",2,{110,190,230,255});}
+        DrawRect(renderer,art.x,art.y,art.w,art.h,{255,255,255,45},false);
+        const int info_x=x+154, info_w=card_w-170;
+        if(lang==LANG_AR) DrawArabicAsset(renderer,game.id+"_cardtitle",info_x,y+18,info_w,44);
+        else DrawText(renderer,info_x,y+24,game.title_en.substr(0,24),2,{250,252,255,255});
+        DrawRect(renderer,info_x,y+68,info_w,1,{255,255,255,40},true);
+        DrawText(renderer,info_x,y+84,"ID "+game.id.substr(0,15),1,{130,185,220,255});
+        DrawText(renderer,info_x,y+108,"VERSION "+game.version.substr(0,10),1,{190,205,225,255});
+        DrawText(renderer,info_x,y+132,"SIZE "+game.size.substr(0,12),1,{190,205,225,255});
+        DrawText(renderer,info_x,y+156,game.category.substr(0,17),1,{150,190,220,255});
+        const bool available=!game.base_pkg.empty();
+        DrawRect(renderer,x+14,y+220,card_w-28,1,{255,255,255,32},true);
+        DrawRect(renderer,x+16,y+238,9,9,available?SDL_Color{16,185,129,245}:SDL_Color{110,120,140,200},true);
+        DrawText(renderer,x+34,y+235,available?"PACKAGE AVAILABLE":"INFO ONLY",1,available?SDL_Color{120,235,190,255}:SDL_Color{155,165,180,255});
+        DrawText(renderer,x+16,y+274,"CROSS  VIEW DETAILS",1,{135,175,210,255});
+        if(selected){
+            const Uint8 pulse=static_cast<Uint8>(185+(std::sin(tick*0.006)+1.0)*35.0);
+            DrawNeonGlow(renderer,x,y,card_w,card_h,SDL_Color{0,205,255,pulse},SDL_Color{115,90,245,230});
+            DrawRect(renderer,x+7,y+8,3,card_h-16,{0,220,255,230},true);
         }
     }
-    const int pages = (static_cast<int>(games.size()) + page_size - 1) / page_size;
-    const int current_page = first / page_size + 1;
-    DrawText(renderer, SCREEN_WIDTH - 260, SCREEN_HEIGHT - 96, "PAGE " + std::to_string(current_page) + " / " + std::to_string(pages), 2, {150,190,220,255});
+    const int pages=(static_cast<int>(games.size())+page_size-1)/page_size;
+    DrawText(renderer,SCREEN_WIDTH-260,SCREEN_HEIGHT-96,"PAGE "+std::to_string(first/page_size+1)+" / "+std::to_string(pages),2,{150,190,220,255});
 }
 // رسم نافذة التفاصيل السينمائية (Cinematic Modal) عند الضغط على X
 void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const GameItem& game, int selected_option, Language lang) {
@@ -461,22 +460,28 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
             DrawText(renderer, 1185, 570, std::to_string(percent) + "%", 2, {255,255,255,255});
         }
     } else if (ui.current_tab == 3) {
-        DrawRect(renderer, 120, 200, SCREEN_WIDTH - 240, 500, {15, 21, 38, 200}, true);
-        DrawNeonGlow(renderer, 120, 200, SCREEN_WIDTH - 240, 500, {0, 242, 254, 255}, {139, 92, 246, 255});
-        if (lang == LANG_AR) {
-            DrawArabicAsset(renderer, "ui_settings_title", 170, 240, 1120, 76);
-            DrawArabicAsset(renderer, "ui_settings_cover", 170, 325, 1120, 72);
-            DrawArabicAsset(renderer, "ui_settings_language", 170, 405, 1120, 72);
-            DrawArabicAsset(renderer, "ui_settings_theme", 170, 485, 1120, 72);
-            DrawArabicAsset(renderer, "ui_settings_controls", 170, 560, 1500, 72);
-            DrawText(renderer, 170, 650, "ABDALMJEED AJEAN 506", 3, {0,242,254,255});
-        } else {
-            DrawText(renderer, 170, 250, "SETTINGS", 4, {255,255,255,255});
-            DrawText(renderer, 170, 330, "DPAD LEFT / RIGHT : COVER SIZE", 3, {220,225,240,255});
-            DrawText(renderer, 170, 405, "Y BUTTON : SWITCH LANGUAGE", 3, {220,225,240,255});
-            DrawText(renderer, 170, 480, "X BUTTON : CHANGE THEME COLOR", 3, {220,225,240,255});
-            DrawText(renderer, 170, 650, "ABDALMJEED AJEAN 506", 3, {0,242,254,255});
+        DrawRect(renderer,120,178,SCREEN_WIDTH-240,650,{8,14,27,238},true);
+        DrawRect(renderer,120,178,SCREEN_WIDTH-240,650,{0,190,255,95},false);
+        DrawText(renderer,170,220,"SYSTEM SETTINGS",4,{250,252,255,255});
+        DrawText(renderer,170,282,"Use the D-pad to select and adjust each option.",2,{145,185,220,255});
+        const int row_x=170,row_w=SCREEN_WIDTH-340,row_h=112;
+        const int row_y[2]={365,510};
+        const std::string values[2]={
+            cover_size==COVER_SMALL?"SMALL":(cover_size==COVER_LARGE?"LARGE":"MEDIUM"),
+            theme.name_en
+        };
+        const char* labels[2]={"GAME COVER SIZE","ACCENT COLOR THEME"};
+        for(int i=0;i<2;++i){
+            const bool active=ui.selected_setting_idx==i;
+            DrawRect(renderer,row_x,row_y[i],row_w,row_h,active?SDL_Color{18,55,88,245}:SDL_Color{255,255,255,12},true);
+            DrawRect(renderer,row_x,row_y[i],row_w,row_h,active?SDL_Color{0,205,255,220}:SDL_Color{255,255,255,38},false);
+            DrawText(renderer,row_x+28,row_y[i]+22,labels[i],3,{235,242,252,255});
+            DrawText(renderer,row_x+28,row_y[i]+70,"LEFT / RIGHT TO CHANGE",1,{135,185,220,255});
+            DrawText(renderer,row_x+row_w-360,row_y[i]+40,"< "+values[i]+" >",3,active?SDL_Color{90,225,255,255}:SDL_Color{220,230,245,255});
+            if(active) DrawNeonGlow(renderer,row_x,row_y[i],row_w,row_h,SDL_Color{0,205,255,220},SDL_Color{120,90,245,180});
         }
+        DrawText(renderer,170,700,"UP / DOWN: SELECT OPTION     LEFT / RIGHT: CHANGE VALUE",2,{160,195,225,255});
+        DrawText(renderer,170,748,"L1 / R1: SWITCH PAGE     SETTINGS ARE SAVED AUTOMATICALLY",2,{160,195,225,255});
     }
 
     if (ui.show_game_modal) {
