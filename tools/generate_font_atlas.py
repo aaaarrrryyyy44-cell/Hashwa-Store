@@ -11,14 +11,15 @@ if len(sys.argv) != 2:
 output_dir = sys.argv[1]
 os.makedirs(output_dir, exist_ok=True)
 candidates = (
-    glob.glob("/usr/share/fonts/**/*NotoSans-Regular.ttf", recursive=True)
+    glob.glob("/usr/share/fonts/**/*NotoSans-SemiBold.ttf", recursive=True)
     + glob.glob("/usr/share/fonts/**/*NotoSans-Medium.ttf", recursive=True)
+    + glob.glob("/usr/share/fonts/**/*NotoSans-Regular.ttf", recursive=True)
     + glob.glob("/usr/share/fonts/**/*DejaVuSans.ttf", recursive=True)
 )
 if not candidates:
     raise SystemExit("No readable sans-serif font found; install fonts-noto-core")
 
-font = ImageFont.truetype(candidates[0], 23)
+font = ImageFont.truetype(candidates[0], 24)
 cell_w, cell_h = 24, 32
 columns = 16
 glyph_count = 95
