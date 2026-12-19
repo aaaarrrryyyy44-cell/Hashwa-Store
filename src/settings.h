@@ -13,7 +13,7 @@
 
 class StoreSettings {
 public:
-    Language current_lang = LANG_AR;        // Arabic is the first-run default.
+    Language current_lang = LANG_EN;        // English-first release; Arabic assets remain for later.
     int theme_index = 0;                    // اللون الافتراضي: أزرق بلاي ستيشن
     CoverSize cover_size = COVER_MEDIUM;    // الحجم الافتراضي للأغلفة: متوسط
     std::vector<ThemeColor> themes;
@@ -55,14 +55,14 @@ public:
         std::ifstream file(SETTINGS_FILE_PATH);
         if (file.is_open()) {
             int format_or_legacy_lang = 0;
-            int lang_val = (int)LANG_AR, t_idx = 0, c_size = 1;
+            int lang_val = (int)LANG_EN, t_idx = 0, c_size = 1;
             file >> format_or_legacy_lang;
             if (format_or_legacy_lang == 2) {
                 file >> lang_val >> t_idx >> c_size;
                 if (lang_val >= (int)LANG_AR && lang_val <= (int)LANG_EN)
                     current_lang = (Language)lang_val;
                 else
-                    current_lang = LANG_AR;
+                    current_lang = LANG_EN;
             } else {
                 // Migrate the old three-line format. Earlier builds forced English
                 // on every launch, so the legacy language value is not trustworthy.
