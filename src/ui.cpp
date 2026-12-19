@@ -37,7 +37,7 @@ static void DrawText(SDL_Renderer* renderer, int x, int y, const std::string& va
             SDL_Rect source = {(index % 16) * 24, (index / 16) * 32, 24, 32};
             SDL_Rect target = {cursor, y, 8 * scale, 10 * scale};
             SDL_RenderCopy(renderer, atlas, &source, &target);
-            cursor += 6 * scale;
+            cursor += 8 * scale;
         }
         return;
     }
@@ -98,7 +98,7 @@ static void DrawText(SDL_Renderer* renderer, int x, int y, const std::string& va
                 SDL_RenderFillRect(renderer,&px);
             }
         }
-        cursor += 6*scale;
+        cursor += 8*scale;
     }
 }
 
