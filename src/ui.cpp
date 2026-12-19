@@ -479,14 +479,24 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
     } else if (ui.current_tab == 2) {
         DrawRect(renderer,100,176,SCREEN_WIDTH-200,690,{8,14,27,238},true);
         DrawRect(renderer,100,176,SCREEN_WIDTH-200,690,{0,190,255,90},false);
-        DrawText(renderer,150,205,"DOWNLOAD MANAGER",4,{250,252,255,255});
-        DrawText(renderer,150,265,"LIVE TRANSFER STATUS  /  VERIFIED PKG FILES",2,{135,190,225,255});
+        if (lang == LANG_AR) {
+            DrawArabicAsset(renderer,"ui_downloads_title",150,195,1000,76);
+            DrawArabicAsset(renderer,"ui_downloads_path",150,258,1000,68);
+        } else {
+            DrawText(renderer,150,205,"DOWNLOAD MANAGER",4,{250,252,255,255});
+            DrawText(renderer,150,265,"LIVE TRANSFER STATUS  /  VERIFIED PKG FILES",2,{135,190,225,255});
+        }
         DrawRect(renderer,140,320,SCREEN_WIDTH-280,150,{18,28,46,245},true);
         DrawRect(renderer,140,320,SCREEN_WIDTH-280,150,{theme.primary.r,theme.primary.g,theme.primary.b,170},false);
         const bool busy=download_status.find("Downloading")!=std::string::npos || download_status.find("DOWNLOAD STARTED")!=std::string::npos;
         DrawRect(renderer,170,355,12,12,busy?SDL_Color{16,220,150,255}:SDL_Color{120,145,175,255},true);
-        DrawText(renderer,200,350,busy?"TRANSFER IN PROGRESS":"LATEST ACTIVITY",2,{125,210,245,255});
-        DrawText(renderer,170,395,download_status.substr(0,92),3,{245,248,255,255});
+        if (lang == LANG_AR) {
+            DrawArabicAsset(renderer,busy?"ui_status_downloading":"ui_status_ready",200,338,700,60);
+            DrawText(renderer,170,395,download_status.substr(0,72),2,{245,248,255,255});
+        } else {
+            DrawText(renderer,200,350,busy?"TRANSFER IN PROGRESS":"LATEST ACTIVITY",2,{125,210,245,255});
+            DrawText(renderer,170,395,download_status.substr(0,92),3,{245,248,255,255});
+        }
         const size_t percent_pos=download_status.find('%');
         if(busy && percent_pos!=std::string::npos){
             size_t digits_begin=percent_pos;
@@ -498,10 +508,12 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
             if(percent>0) DrawRect(renderer,170,445,(SCREEN_WIDTH-520)*percent/100,12,{0,190,255,255},true);
             DrawText(renderer,SCREEN_WIDTH-300,438,std::to_string(percent)+"%",2,{255,255,255,255});
         }
-        DrawText(renderer,150,510,"DOWNLOADED PACKAGES",2,{135,190,225,255});
+        if(lang==LANG_AR) DrawArabicAsset(renderer,"ui_downloads_title",150,492,720,52);
+        else DrawText(renderer,150,510,"DOWNLOADED PACKAGES",2,{135,190,225,255});
         if(downloaded_packages.empty()){
             DrawRect(renderer,140,550,SCREEN_WIDTH-280,110,{255,255,255,10},true);
-            DrawText(renderer,175,590,"NO COMPLETED PKG FILES YET",3,{175,190,210,255});
+            if(lang==LANG_AR) DrawArabicAsset(renderer,"ui_downloads_empty",175,568,900,72);
+            else DrawText(renderer,175,590,"NO COMPLETED PKG FILES YET",3,{175,190,210,255});
         } else {
             const int row_h=58;
             for(size_t i=0;i<downloaded_packages.size() && i<6;++i){
@@ -515,28 +527,38 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
     } else if (ui.current_tab == 3) {
         DrawRect(renderer,120,178,SCREEN_WIDTH-240,650,{8,14,27,238},true);
         DrawRect(renderer,120,178,SCREEN_WIDTH-240,650,{0,190,255,95},false);
-        DrawText(renderer,170,220,"SYSTEM SETTINGS",4,{250,252,255,255});
-        DrawText(renderer,170,282,"Use the D-pad to select and adjust each option.",2,{145,185,220,255});
+        if(lang==LANG_AR) {
+            DrawArabicAsset(renderer,"ui_settings_title",170,205,900,76);
+            DrawArabicAsset(renderer,"ui_settings_controls",170,278,1120,62);
+        } else {
+            DrawText(renderer,170,220,"SYSTEM SETTINGS",4,{250,252,255,255});
+            DrawText(renderer,170,282,"Use the D-pad to select and adjust each option.",2,{145,185,220,255});
+        }
         // Horizontal settings cards: both configurable options stay on one row.
         const int card_y=390, card_h=230, card_gap=28;
         const int card_x[2]={170, 170 + (SCREEN_WIDTH-340-card_gap)/2 + card_gap};
         const int card_w=(SCREEN_WIDTH-340-card_gap)/2;
         const std::string values[2]={
-            cover_size==COVER_SMALL?"SMALL":(cover_size==COVER_LARGE?"LARGE":"MEDIUM"),
-            theme.name_en
+            lang==LANG_AR?(cover_size==COVER_SMALL?"صغير":(cover_size==COVER_LARGE?"كبير":"متوسط")):(cover_size==COVER_SMALL?"SMALL":(cover_size==COVER_LARGE?"LARGE":"MEDIUM")),
+            lang==LANG_AR?theme.name_ar:theme.name_en
         };
         const char* labels[2]={"GAME COVER SIZE","ACCENT COLOR THEME"};
         for(int i=0;i<2;++i){
             const bool active=ui.selected_setting_idx==i;
             DrawRect(renderer,card_x[i],card_y,card_w,card_h,active?SDL_Color{18,55,88,245}:SDL_Color{255,255,255,12},true);
             DrawRect(renderer,card_x[i],card_y,card_w,card_h,active?SDL_Color{theme.primary.r,theme.primary.g,theme.primary.b,220}:SDL_Color{255,255,255,38},false);
-            DrawText(renderer,card_x[i]+30,card_y+34,labels[i],3,{235,242,252,255});
-            DrawText(renderer,card_x[i]+30,card_y+88,"LEFT / RIGHT TO CHANGE",2,{135,185,220,255});
+            if(lang==LANG_AR) DrawArabicAsset(renderer,i==0?"ui_settings_cover":"ui_settings_theme",card_x[i]+26,card_y+24,card_w-52,58);
+            else DrawText(renderer,card_x[i]+30,card_y+34,labels[i],3,{235,242,252,255});
+            if(lang==LANG_AR) DrawArabicAsset(renderer,"ui_settings_controls",card_x[i]+26,card_y+82,card_w-52,52);
+            else DrawText(renderer,card_x[i]+30,card_y+88,"LEFT / RIGHT TO CHANGE",2,{135,185,220,255});
             DrawText(renderer,card_x[i]+30,card_y+150,"< "+values[i]+" >",4,active?SDL_Color{90,225,255,255}:SDL_Color{220,230,245,255});
             if(active) DrawNeonGlow(renderer,card_x[i],card_y,card_w,card_h,SDL_Color{0,205,255,220},SDL_Color{120,90,245,180});
         }
-        DrawText(renderer,170,680,"UP / DOWN: FOCUS CARD     LEFT / RIGHT: CHANGE VALUE",2,{160,195,225,255});
-        DrawText(renderer,170,730,"L1 / R1: SWITCH PAGE     SETTINGS ARE SAVED AUTOMATICALLY",2,{160,195,225,255});
+        if(lang==LANG_AR) DrawArabicAsset(renderer,"ui_settings_controls",170,680,1120,64);
+        else {
+            DrawText(renderer,170,680,"UP / DOWN: FOCUS CARD     LEFT / RIGHT: CHANGE VALUE",2,{160,195,225,255});
+            DrawText(renderer,170,730,"L1 / R1: SWITCH PAGE     SETTINGS ARE SAVED AUTOMATICALLY",2,{160,195,225,255});
+        }
     }
 
     if (ui.show_game_modal) {
