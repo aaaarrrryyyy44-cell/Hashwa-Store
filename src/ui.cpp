@@ -378,7 +378,7 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
         if(lang==LANG_AR) DrawArabicAsset(renderer,game.id+"_cardtitle",x+12,title_y,card_w-24,34);
         else DrawText(renderer,x+12,title_y+4,game.title_en.substr(0,26),2,{250,252,255,255});
         const bool available=!game.base_pkg.empty() || !game.update_pkg.empty();
-        DrawText(renderer,x+14,y+card_h-30,available?"PKG DOWNLOAD AVAILABLE":"CATALOGUE ENTRY ONLY",1,
+        DrawText(renderer,x+14,y+card_h-30,available?"PKG LINK / SOURCE UNVERIFIED":"CATALOGUE ENTRY ONLY",1,
                  available?SDL_Color{120,235,190,255}:SDL_Color{155,165,180,255});
         if(selected){
             const Uint8 pulse=static_cast<Uint8>(185+(std::sin(tick*0.006)+1.0)*35.0);
@@ -451,7 +451,7 @@ void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const
             for(const auto& dlc:game.dlcs) has_dlc_links=has_dlc_links||!dlc.url.empty();
             const bool available=i==0?!game.base_packages.empty():(i==1?!game.update_packages.empty():has_dlc_links);
             if(lang==LANG_AR) DrawArabicAsset(renderer,available?"ui_available":"ui_not_listed",mx+mw-620,ry+14,260,58);
-            else DrawText(renderer,mx+mw-650,ry+32,available?"AVAILABLE":"NO LINKS",2,available?SDL_Color{80,230,170,255}:SDL_Color{150,155,170,255});
+            else DrawText(renderer,mx+mw-650,ry+32,available?"UNVERIFIED LINK":"NO LINKS",2,available?SDL_Color{80,230,170,255}:SDL_Color{150,155,170,255});
             if(selected) DrawRect(renderer,mx+80,ry+18,8,52,{0,242,254,255},true);
         }
         if(lang==LANG_AR) DrawArabicAsset(renderer,"ui_footer_select",mx+70,my+mh-92,300,54);
@@ -526,7 +526,7 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
             DrawArabicAsset(renderer,"ui_downloads_path",150,258,1000,68);
         } else {
             DrawText(renderer,150,205,"DOWNLOAD MANAGER",4,{250,252,255,255});
-            DrawText(renderer,150,265,"LIVE TRANSFER STATUS  /  VERIFIED PKG FILES",2,{135,190,225,255});
+            DrawText(renderer,150,265,"PKG TRANSFER STATUS  /  HEADER CHECK",2,{135,190,225,255});
         }
         DrawRect(renderer,140,320,SCREEN_WIDTH-280,150,{18,28,46,245},true);
         DrawRect(renderer,140,320,SCREEN_WIDTH-280,150,{theme.primary.r,theme.primary.g,theme.primary.b,170},false);
