@@ -1,5 +1,6 @@
 #include "ui.h"
 #include "config.h"
+#include "arabic_shaper.h"
 #include <SDL2/SDL.h>
 #include <map>
 #include <algorithm>
@@ -8,101 +9,36 @@
 #include <string>
 
 
-// Tiny built-in 5x7 font keeps the UI readable without adding an external SDL_ttf dependency.
-static void DrawText(SDL_Renderer* renderer, int x, int y, const std::string& value, int scale, SDL_Color color) {
-    // A single cached glyph atlas replaces hundreds of tiny SDL rectangle calls per frame.
-    static SDL_Texture* atlas = nullptr;
-    static SDL_Renderer* atlas_renderer = nullptr;
-    if (atlas_renderer != renderer) {
-        if (atlas) SDL_DestroyTexture(atlas);
-        atlas = nullptr;
-        atlas_renderer = renderer;
+// Runtime text renderer: UTF-8 Arabic is shaped and visually reordered
+// before lookup in the bundled Unicode glyph atlas. Static UI labels use
+// pre-shaped Arabic bitmap assets generated during the package build.
+static bool ContainsArabic(const std::string& value) {
+    for(size_t i=0;i+1<value.size();++i){
+        const unsigned char a=static_cast<unsigned char>(value[i]);
+        const unsigned char b=static_cast<unsigned char>(value[i+1]);
+        if((a==0xD8||a==0xD9||a==0xDB||a==0xEF)&&(b&0xC0)==0x80)return true;
     }
-    if (!atlas) {
-        SDL_Surface* surface = SDL_LoadBMP("/app0/assets/font_atlas.bmp");
-        if (surface) {
-            SDL_SetColorKey(surface, SDL_TRUE, SDL_MapRGB(surface->format, 0, 0, 0));
-            atlas = SDL_CreateTextureFromSurface(renderer, surface);
-            SDL_FreeSurface(surface);
-            if (atlas) SDL_SetTextureBlendMode(atlas, SDL_BLENDMODE_BLEND);
-        }
-    }
-    if (atlas) {
-        SDL_SetTextureColorMod(atlas, color.r, color.g, color.b);
-        SDL_SetTextureAlphaMod(atlas, color.a);
-        int cursor = x;
-        for (unsigned char ch : value) {
-            if (ch < 32 || ch > 126) { cursor += 8 * scale; continue; }
-            const int index = static_cast<int>(ch) - 32;
-            SDL_Rect source = {(index % 16) * 24, (index / 16) * 32, 24, 32};
-            SDL_Rect target = {cursor, y, 8 * scale, 10 * scale};
-            SDL_RenderCopy(renderer, atlas, &source, &target);
-            cursor += 8 * scale;
-        }
-        return;
-    }
-
-    // Safe fallback if the generated atlas is missing from an older package.
-    static const std::map<char, std::array<const char*,7>> font = {
-        {'A',{"01110","10001","10001","11111","10001","10001","10001"}},
-        {'B',{"11110","10001","10001","11110","10001","10001","11110"}},
-        {'C',{"01111","10000","10000","10000","10000","10000","01111"}},
-        {'D',{"11110","10001","10001","10001","10001","10001","11110"}},
-        {'E',{"11111","10000","10000","11110","10000","10000","11111"}},
-        {'F',{"11111","10000","10000","11110","10000","10000","10000"}},
-        {'G',{"01111","10000","10000","10111","10001","10001","01111"}},
-        {'H',{"10001","10001","10001","11111","10001","10001","10001"}},
-        {'I',{"11111","00100","00100","00100","00100","00100","11111"}},
-        {'J',{"00111","00010","00010","00010","10010","10010","01100"}},
-        {'K',{"10001","10010","10100","11000","10100","10010","10001"}},
-        {'L',{"10000","10000","10000","10000","10000","10000","11111"}},
-        {'M',{"10001","11011","10101","10101","10001","10001","10001"}},
-        {'N',{"10001","11001","10101","10011","10001","10001","10001"}},
-        {'O',{"01110","10001","10001","10001","10001","10001","01110"}},
-        {'P',{"11110","10001","10001","11110","10000","10000","10000"}},
-        {'Q',{"01110","10001","10001","10001","10101","10010","01101"}},
-        {'R',{"11110","10001","10001","11110","10100","10010","10001"}},
-        {'S',{"01111","10000","10000","01110","00001","00001","11110"}},
-        {'T',{"11111","00100","00100","00100","00100","00100","00100"}},
-        {'U',{"10001","10001","10001","10001","10001","10001","01110"}},
-        {'V',{"10001","10001","10001","10001","10001","01010","00100"}},
-        {'W',{"10001","10001","10001","10101","10101","10101","01010"}},
-        {'X',{"10001","10001","01010","00100","01010","10001","10001"}},
-        {'Y',{"10001","10001","01010","00100","00100","00100","00100"}},
-        {'Z',{"11111","00001","00010","00100","01000","10000","11111"}},
-        {'0',{"01110","10001","10011","10101","11001","10001","01110"}},
-        {'1',{"00100","01100","00100","00100","00100","00100","01110"}},
-        {'2',{"01110","10001","00001","00010","00100","01000","11111"}},
-        {'3',{"11110","00001","00001","01110","00001","00001","11110"}},
-        {'4',{"00010","00110","01010","10010","11111","00010","00010"}},
-        {'5',{"11111","10000","10000","11110","00001","00001","11110"}},
-        {'6',{"01110","10000","10000","11110","10001","10001","01110"}},
-        {'7',{"11111","00001","00010","00100","01000","01000","01000"}},
-        {'8',{"01110","10001","10001","01110","10001","10001","01110"}},
-        {'9',{"01110","10001","10001","01111","00001","00001","01110"}},
-        {'-',{"00000","00000","00000","11111","00000","00000","00000"}},
-        {'.',{"00000","00000","00000","00000","00000","00110","00110"}},
-        {':',{"00000","00110","00110","00000","00110","00110","00000"}},
-        {'/',{"00001","00010","00010","00100","01000","01000","10000"}},
-        {' ',{"00000","00000","00000","00000","00000","00000","00000"}}
-    };
-    SDL_SetRenderDrawColor(renderer,color.r,color.g,color.b,color.a);
+    return false;
+}
+static void DrawText(SDL_Renderer* renderer,int x,int y,const std::string& value,int scale,SDL_Color color){
+    static SDL_Texture* atlas=nullptr; static SDL_Renderer* owner=nullptr;
+    if(owner!=renderer){if(atlas)SDL_DestroyTexture(atlas);atlas=nullptr;owner=renderer;}
+    if(!atlas){SDL_Surface* s=SDL_LoadBMP("/app0/assets/font_atlas.bmp");if(s){SDL_SetColorKey(s,SDL_TRUE,SDL_MapRGB(s->format,0,0,0));atlas=SDL_CreateTextureFromSurface(renderer,s);SDL_FreeSurface(s);if(atlas)SDL_SetTextureBlendMode(atlas,SDL_BLENDMODE_BLEND);}}
+    if(!atlas)return;
+    const std::string display=ContainsArabic(value)?ShapeArabicText(value):value;
+    const std::vector<uint32_t> cps=hashwa_arabic::decode(display);
+    SDL_SetTextureColorMod(atlas,color.r,color.g,color.b);SDL_SetTextureAlphaMod(atlas,color.a);
     int cursor=x;
-    for(char raw:value) {
-        char ch=(raw>='a'&&raw<='z') ? char(raw-'a'+'A') : raw;
-        auto it=font.find(ch);
-        if(it==font.end()) { cursor += 8*scale; continue; }
-        for(int row=0;row<7;row++) for(int col=0;col<5;col++) {
-            if(it->second[row][col]=='1') {
-                SDL_Rect px={cursor+col*scale,y+row*scale,scale,scale};
-                SDL_RenderFillRect(renderer,&px);
-            }
-        }
-        cursor += 8*scale;
+    for(uint32_t cp:cps){
+        int index=-1,advance=8*scale,w=8*scale,h=10*scale;
+        if(cp>=32&&cp<=126)index=int(cp)-32;
+        else if(cp>=0x0621&&cp<=0x064A){index=95+int(cp-0x0621);advance=13*scale;w=13*scale;h=16*scale;}
+        else if(cp>=0xFE70&&cp<=0xFEFF){index=95+42+int(cp-0xFE70);advance=13*scale;w=13*scale;h=16*scale;}
+        else {cursor+=8*scale;continue;}
+        SDL_Rect src={(index%16)*24,(index/16)*32,24,32};
+        SDL_Rect dst={cursor,y,w,h};SDL_RenderCopy(renderer,atlas,&src,&dst);cursor+=advance;
     }
 }
-
-
 // Draw single-line labels at the largest scale that fits the available pixel width.
 static void DrawTextFit(SDL_Renderer* renderer, int x, int y, int max_width,
                         const std::string& value, int max_scale, SDL_Color color) {
