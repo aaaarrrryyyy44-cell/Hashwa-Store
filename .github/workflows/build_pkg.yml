@@ -1,3 +1,4 @@
+# Package build also validates the controller and catalogue UI feature branch.
 name: Build PS4 PKG
 on:
   push:
