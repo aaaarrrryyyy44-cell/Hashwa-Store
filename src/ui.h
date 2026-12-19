@@ -75,10 +75,13 @@ public:
     bool search_active = false;  // لوحة البحث الافتراضية
     bool downloadable_only = false; // Square toggles entries that have at least one package URL
     int search_key_idx = 0;      // موضع الاختيار في لوحة البحث
+    float animation_time = 0.0f;
 
     void RenderHeader(SDL_Renderer* renderer, const StoreStrings& str, const ThemeColor& theme, Language lang, bool update_available);
     void RenderHorizontalGames(SDL_Renderer* renderer, const std::vector<GameItem>& games, CoverSize c_size, const ThemeColor& theme, Language lang);
     void RenderGameDetailsModal(SDL_Renderer* renderer, const GameItem& game, const StoreStrings& str, const ThemeColor& theme, Language lang);
 };
+
+void ShutdownStoreUIResources(SDL_Renderer* renderer);
 
 #endif // UI_H
