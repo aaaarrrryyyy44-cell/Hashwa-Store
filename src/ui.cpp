@@ -198,7 +198,7 @@ void RenderTopBar(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& t
     int tab_h = 50;
     int gap = 18;
 
-    SDL_Color cyan = {0, 242, 254, 255};
+    SDL_Color cyan = theme.primary;
     SDL_Color purple = {139, 92, 246, 255};
 
     for (int i = 0; i < 4; i++) {
@@ -206,7 +206,7 @@ void RenderTopBar(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& t
         int y = 42;
         bool is_active = (ui.current_tab == i);
 
-        SDL_Color bg = is_active ? SDL_Color{0, 114, 255, 220} : SDL_Color{255, 255, 255, 16};
+        SDL_Color bg = is_active ? SDL_Color{theme.primary.r, theme.primary.g, theme.primary.b, 220} : SDL_Color{255, 255, 255, 16};
         DrawRect(renderer, x, y, tab_w, tab_h, bg, true);
         const char* labels[4] = {"GAMES", "APPS", "DOWNLOADS", "SETTINGS"};
         const char* arabic_assets[4] = {"ui_tab_games", "ui_tab_apps", "ui_tab_downloads", "ui_tab_settings"};
@@ -328,7 +328,7 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
         DrawText(renderer,x+16,y+274,"CROSS  VIEW DETAILS",1,{135,175,210,255});
         if(selected){
             const Uint8 pulse=static_cast<Uint8>(185+(std::sin(tick*0.006)+1.0)*35.0);
-            DrawNeonGlow(renderer,x,y,card_w,card_h,SDL_Color{0,205,255,pulse},SDL_Color{115,90,245,230});
+            DrawNeonGlow(renderer,x,y,card_w,card_h,SDL_Color{theme.primary.r,theme.primary.g,theme.primary.b,pulse},SDL_Color{115,90,245,230});
             DrawRect(renderer,x+7,y+8,3,card_h-16,{0,220,255,230},true);
         }
     }
@@ -490,7 +490,7 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
         for(int i=0;i<2;++i){
             const bool active=ui.selected_setting_idx==i;
             DrawRect(renderer,card_x[i],card_y,card_w,card_h,active?SDL_Color{18,55,88,245}:SDL_Color{255,255,255,12},true);
-            DrawRect(renderer,card_x[i],card_y,card_w,card_h,active?SDL_Color{0,205,255,220}:SDL_Color{255,255,255,38},false);
+            DrawRect(renderer,card_x[i],card_y,card_w,card_h,active?SDL_Color{theme.primary.r,theme.primary.g,theme.primary.b,220}:SDL_Color{255,255,255,38},false);
             DrawText(renderer,card_x[i]+30,card_y+34,labels[i],3,{235,242,252,255});
             DrawText(renderer,card_x[i]+30,card_y+88,"LEFT / RIGHT TO CHANGE",2,{135,185,220,255});
             DrawText(renderer,card_x[i]+30,card_y+150,"< "+values[i]+" >",4,active?SDL_Color{90,225,255,255}:SDL_Color{220,230,245,255});
