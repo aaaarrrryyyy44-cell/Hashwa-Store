@@ -200,3 +200,10 @@ Resume from “Next batch — Batch 2”. Preserve the requirements above and up
 - Static source assertions passed for render signature/call consistency, language override removal, settings migration, download-tab handoff, category filter, larger cover dimensions, download-list rendering, network indicator, and Share-button mapping.
 - Build validation is pending from this branch. The workflow was updated to run on `fix/download-ui-performance`; do not install until the Actions build succeeds and artifact identity is checked.
 - Hardware-only checks still required: controller response latency, category navigation, settings theme selection, download-start notification, real internet transfer, and BGFT installation on PS4 firmware 13.50 / GoldHEN.
+
+
+- Follow-up performance pass: replaced the old per-pixel 5x7 text renderer with a cached, anti-aliased Noto Sans glyph atlas. This reduces many individual fill-rectangle draw calls to one texture copy per character; the old renderer remains as a fallback if the atlas is absent.
+- Added `tools/generate_font_atlas.py` and a CI step to package `font_atlas.bmp`; adjusted the cover-count validator so the extra font asset is not counted as a game cover.
+- Localized the settings/download panels and the no-PKG-link state with the existing pre-shaped Arabic bitmap assets. Dynamic settings values remain in Latin text because the glyph atlas is ASCII-only; Arabic game titles use the shaped Arabic title bitmaps.
+- Corrected DLC availability labels to require an actual DLC URL, not merely a DLC metadata entry.
+- Build run #243 exposed an unsupported OpenOrbis constant for the Share button. Replaced it with the verified `ORBIS_PAD_BUTTON_R3` mapping from the OpenOrbis pad header; later build runs are in progress. The current latest source commit is `d42b82d126795f50c471b5ee2dcb71fc444017c3`; wait for its Actions result before considering a PKG deliverable.
