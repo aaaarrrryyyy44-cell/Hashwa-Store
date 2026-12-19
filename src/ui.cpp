@@ -443,10 +443,12 @@ void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const
         else DrawText(renderer,mx+70,my+mh-65,"CROSS: OPEN LINKS     CIRCLE: BACK",2,{170,205,235,255});
     } else {
         const char* type_label=selected_option==0?"BASE GAME LINKS":(selected_option==1?"UPDATE LINKS":"DLC LINKS");
-        DrawText(renderer,mx+70,my+320,type_label,3,{120,210,245,255});
+        if(lang==LANG_AR) DrawArabicAsset(renderer,selected_option==0?"ui_action_base":(selected_option==1?"ui_action_update":"ui_action_dlc"),mx+70,my+320,720,60);
+        else DrawText(renderer,mx+70,my+320,type_label,3,{120,210,245,255});
         if(links.empty()) {
             DrawRect(renderer,mx+60,my+370,mw-500,112,{255,255,255,12},true);
-            DrawText(renderer,mx+95,my+410,"NO PACKAGE LINKS AVAILABLE",3,{165,180,200,255});
+            if(lang==LANG_AR) DrawArabicAsset(renderer,"ui_not_listed",mx+95,my+392,520,64);
+            else DrawText(renderer,mx+95,my+410,"NO PACKAGE LINKS AVAILABLE",3,{165,180,200,255});
         } else {
             const int visible=std::min(4,static_cast<int>(links.size()));
             const int first=std::max(0,std::min(selected_link-3,static_cast<int>(links.size())-visible));
@@ -463,7 +465,8 @@ void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const
             }
             if(links.size()>4) DrawText(renderer,mx+70,my+mh-105,"UP / DOWN TO SCROLL  "+std::to_string(selected_link+1)+"/"+std::to_string(links.size()),2,{155,190,220,255});
         }
-        DrawText(renderer,mx+70,my+mh-65,"CIRCLE: BACK TO PACKAGE TYPES",2,{170,205,235,255});
+        if(lang==LANG_AR) DrawArabicAsset(renderer,"ui_footer_back",mx+70,my+mh-82,340,58);
+        else DrawText(renderer,mx+70,my+mh-65,"CIRCLE: BACK TO PACKAGE TYPES",2,{170,205,235,255});
     }
 }
 
