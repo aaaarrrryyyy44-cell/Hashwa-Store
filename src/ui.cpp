@@ -434,8 +434,10 @@ void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const
             const std::string dlc_name = game.dlcs[dlc_index].name_en.empty() ? game.dlcs[dlc_index].name_ar : game.dlcs[dlc_index].name_en;
             DrawText(renderer, mx + 90, ry + 54, dlc_name.substr(0, 28), 2, {170,205,235,255});
         }
+        bool has_dlc_package = false;
+        for (const auto& dlc : game.dlcs) has_dlc_package = has_dlc_package || !dlc.url.empty();
         const bool available = (i == 0) ? !game.base_pkg.empty() :
-                               (i == 1) ? !game.update_pkg.empty() : !game.dlcs.empty();
+                               (i == 1) ? !game.update_pkg.empty() : has_dlc_package;
         if (lang == LANG_AR) DrawArabicAsset(renderer, available ? "ui_available" : "ui_not_listed", mx + mw - 620, ry + 12, 260, 58);
         else DrawText(renderer, mx + mw - 650, ry + 30, available ? "AVAILABLE" : "NOT LISTED", 2,
                       available ? SDL_Color{80,230,170,255} : SDL_Color{150,155,170,255});
