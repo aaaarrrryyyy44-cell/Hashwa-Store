@@ -457,7 +457,7 @@ static void RenderSearchPanel(SDL_Renderer* renderer, const StoreUI& ui, Languag
         "0","1","2","3","4","5","6","7","8","9",
         "ض","ص","ث","ق","ف","غ","ع","ه","خ","ح",
         "ج","د","ش","س","ي","ب","ل","ا","ت","ن",
-        "م","ك","ة","و","ز","ظ","ط","حذف","مسح","تم"
+        "م","ك","ة","و","ز","ظ","مسافة","حذف","مسح","تم"
     };
     const char* const* keys = lang == LANG_AR ? keys_ar : keys_en;
     const int key_w = 145, key_h = 52, gap = 14, start_x = 190, start_y = 720;
