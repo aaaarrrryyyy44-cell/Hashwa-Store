@@ -265,7 +265,7 @@ static void RenderSearchPanel(SDL_Renderer* renderer, const StoreUI& ui, Languag
 
 // رسم شبكة الألعاب الاحترافية ببطاقات زجاجية وتوهج نيون
 void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games, Language lang) {
-    // Wide horizontal catalogue shelves: two rows of landscape cards spanning the screen.
+    // Poster-first horizontal shelves: large artwork, title underneath, two rows per page.
     const int card_w = 330, card_h = 322, gap_x = 18, gap_y = 18, columns = 5, page_size = 10;
     const int start_x = (SCREEN_WIDTH - (columns * card_w + (columns - 1) * gap_x)) / 2;
     const int start_y = 194;
@@ -293,14 +293,14 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
         const int x=start_x+(slot%columns)*(card_w+gap_x);
         const int base_y=start_y+(slot/columns)*(card_h+gap_y);
         const bool selected=index==ui.selected_game_idx;
-        const int lift=selected ? 5+static_cast<int>(std::sin(tick*0.004)*2.0) : 0;
+        const int lift=selected ? 4+static_cast<int>(std::sin(tick*0.004)*2.0) : 0;
         const int y=base_y-lift;
         DrawRect(renderer,x+5,y+8,card_w,card_h,{0,0,0,125},true);
         DrawRect(renderer,x,y,card_w,card_h,selected?SDL_Color{16,30,52,250}:SDL_Color{10,17,31,242},true);
         DrawRect(renderer,x+1,y+1,card_w-2,card_h-2,{255,255,255,selected?Uint8(62):Uint8(24)},false);
-        const int art_w = cover_size == COVER_SMALL ? 110 : (cover_size == COVER_LARGE ? 138 : 126);
-        const int art_h = cover_size == COVER_SMALL ? 160 : (cover_size == COVER_LARGE ? 202 : 184);
-        const SDL_Rect art={x+14,y+18,art_w,art_h};
+        const int art_w = cover_size == COVER_SMALL ? 145 : (cover_size == COVER_LARGE ? 178 : 162);
+        const int art_h = cover_size == COVER_SMALL ? 194 : (cover_size == COVER_LARGE ? 238 : 216);
+        const SDL_Rect art={x+(card_w-art_w)/2,y+10,art_w,art_h};
         DrawRect(renderer,art.x-3,art.y-3,art.w+6,art.h+6,{3,7,14,255},true);
         SDL_Texture* cover=nullptr;
         auto it=cache.find(game.id);
@@ -313,19 +313,12 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
         if(cover) DrawCoverFit(renderer,cover,art);
         else {DrawRect(renderer,art.x,art.y,art.w,art.h,{22,35,58,255},true);DrawText(renderer,art.x+12,art.y+84,"HASHWA",2,{110,190,230,255});}
         DrawRect(renderer,art.x,art.y,art.w,art.h,{255,255,255,45},false);
-        const int info_x=x+28+art_w, info_w=card_w-art_w-42;
-        if(lang==LANG_AR) DrawArabicAsset(renderer,game.id+"_cardtitle",info_x,y+18,info_w,44);
-        else DrawText(renderer,info_x,y+24,game.title_en.substr(0,12),2,{250,252,255,255});
-        DrawRect(renderer,info_x,y+68,info_w,1,{255,255,255,40},true);
-        DrawText(renderer,info_x,y+84,"ID "+game.id.substr(0,15),1,{130,185,220,255});
-        DrawText(renderer,info_x,y+108,"VERSION "+game.version.substr(0,10),1,{190,205,225,255});
-        DrawText(renderer,info_x,y+132,"SIZE "+game.size.substr(0,12),1,{190,205,225,255});
-        DrawText(renderer,info_x,y+156,game.category.substr(0,17),1,{150,190,220,255});
-        const bool available=!game.base_pkg.empty();
-        DrawRect(renderer,x+14,y+220,card_w-28,1,{255,255,255,32},true);
-        DrawRect(renderer,x+16,y+238,9,9,available?SDL_Color{16,185,129,245}:SDL_Color{110,120,140,200},true);
-        DrawText(renderer,x+34,y+235,available?"PACKAGE AVAILABLE":"INFO ONLY",1,available?SDL_Color{120,235,190,255}:SDL_Color{155,165,180,255});
-        DrawText(renderer,x+16,y+274,"CROSS  VIEW DETAILS",1,{135,175,210,255});
+        const int title_y=y+art_h+20;
+        if(lang==LANG_AR) DrawArabicAsset(renderer,game.id+"_cardtitle",x+12,title_y,card_w-24,34);
+        else DrawText(renderer,x+12,title_y+4,game.title_en.substr(0,26),2,{250,252,255,255});
+        const bool available=!game.base_pkg.empty() || !game.update_pkg.empty();
+        DrawText(renderer,x+14,y+card_h-30,available?"PKG DOWNLOAD AVAILABLE":"CATALOGUE ENTRY ONLY",1,
+                 available?SDL_Color{120,235,190,255}:SDL_Color{155,165,180,255});
         if(selected){
             const Uint8 pulse=static_cast<Uint8>(185+(std::sin(tick*0.006)+1.0)*35.0);
             DrawNeonGlow(renderer,x,y,card_w,card_h,SDL_Color{theme.primary.r,theme.primary.g,theme.primary.b,pulse},SDL_Color{115,90,245,230});
@@ -422,57 +415,56 @@ void RenderFooterBar(SDL_Renderer* renderer, Language lang) {
 }
 
 // دالة الرسم الرئيسية التي تُستدعى داخل حلقة main.cpp
-void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games, const std::vector<GameItem>& apps, Language lang, const std::string& download_status, const std::vector<std::string>& downloaded_packages) {
+void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games, const std::vector<GameItem>& apps, Language lang, const std::string& download_status, const std::vector<std::string>& downloaded_packages, bool network_online) {
     EnableBlending(renderer);
     const std::vector<GameItem>& active_items = (ui.current_tab == 1) ? apps : games;
     const GameItem* selected_game = (!active_items.empty() && ui.selected_game_idx >= 0 && ui.selected_game_idx < static_cast<int>(active_items.size()))
         ? &active_items[ui.selected_game_idx] : nullptr;
     RenderOrbisBackground(renderer, selected_game);
     RenderTopBar(renderer, ui, theme, lang);
+    DrawRect(renderer, SCREEN_WIDTH-390, 82, 10, 10, network_online ? SDL_Color{16,220,150,255} : SDL_Color{235,95,95,255}, true);
+    DrawText(renderer, SCREEN_WIDTH-365, 80, network_online ? "SERVER ONLINE" : "OFFLINE / CACHE", 1,
+             network_online ? SDL_Color{120,235,190,255} : SDL_Color{245,155,155,255});
 
     if (ui.current_tab == 0 || ui.current_tab == 1) {
         RenderSearchPanel(renderer, ui, lang);
         RenderGamesGrid(renderer, ui, theme, cover_size, active_items, lang);
     } else if (ui.current_tab == 2) {
-        DrawRect(renderer, 120, 200, SCREEN_WIDTH - 240, 500, {15, 21, 38, 200}, true);
-        DrawNeonGlow(renderer, 120, 200, SCREEN_WIDTH - 240, 500, {0, 242, 254, 255}, {0, 114, 255, 255});
-        if (lang == LANG_AR) {
-            DrawArabicAsset(renderer, "ui_downloads_title", 170, 240, 1120, 76);
-            DrawArabicAsset(renderer, "ui_downloads_path", 170, 320, 1120, 76);
-            DrawArabicAsset(renderer, "ui_downloads_note", 170, 390, 1120, 76);
+        DrawRect(renderer,100,176,SCREEN_WIDTH-200,690,{8,14,27,238},true);
+        DrawRect(renderer,100,176,SCREEN_WIDTH-200,690,{0,190,255,90},false);
+        DrawText(renderer,150,205,"DOWNLOAD MANAGER",4,{250,252,255,255});
+        DrawText(renderer,150,265,"LIVE TRANSFER STATUS  /  VERIFIED PKG FILES",2,{135,190,225,255});
+        DrawRect(renderer,140,320,SCREEN_WIDTH-280,150,{18,28,46,245},true);
+        DrawRect(renderer,140,320,SCREEN_WIDTH-280,150,{theme.primary.r,theme.primary.g,theme.primary.b,170},false);
+        const bool busy=download_status.find("Downloading")!=std::string::npos || download_status.find("DOWNLOAD STARTED")!=std::string::npos;
+        DrawRect(renderer,170,355,12,12,busy?SDL_Color{16,220,150,255}:SDL_Color{120,145,175,255},true);
+        DrawText(renderer,200,350,busy?"TRANSFER IN PROGRESS":"LATEST ACTIVITY",2,{125,210,245,255});
+        DrawText(renderer,170,395,download_status.substr(0,92),3,{245,248,255,255});
+        const size_t percent_pos=download_status.find('%');
+        if(busy && percent_pos!=std::string::npos){
+            size_t digits_begin=percent_pos;
+            while(digits_begin>0 && download_status[digits_begin-1]>='0' && download_status[digits_begin-1]<='9') --digits_begin;
+            int percent=0;
+            for(size_t i=digits_begin;i<percent_pos;++i) percent=percent*10+(download_status[i]-'0');
+            percent=std::max(0,std::min(100,percent));
+            DrawRect(renderer,170,445,SCREEN_WIDTH-520,12,{45,55,75,230},true);
+            if(percent>0) DrawRect(renderer,170,445,(SCREEN_WIDTH-520)*percent/100,12,{0,190,255,255},true);
+            DrawText(renderer,SCREEN_WIDTH-300,438,std::to_string(percent)+"%",2,{255,255,255,255});
+        }
+        DrawText(renderer,150,510,"DOWNLOADED PACKAGES",2,{135,190,225,255});
+        if(downloaded_packages.empty()){
+            DrawRect(renderer,140,550,SCREEN_WIDTH-280,110,{255,255,255,10},true);
+            DrawText(renderer,175,590,"NO COMPLETED PKG FILES YET",3,{175,190,210,255});
         } else {
-            DrawText(renderer, 170, 255, "DOWNLOADED PKG FILES ARE SAVED TO", 4, {255,255,255,255});
-            DrawText(renderer, 170, 330, "/DATA/HASHWASTORE/DOWNLOADS", 4, {120,210,245,255});
-            DrawText(renderer, 170, 385, "VALIDATED PKG FILES ARE HANDED TO THE PS4 SYSTEM INSTALLER", 2, {190,195,215,255});
+            const int row_h=58;
+            for(size_t i=0;i<downloaded_packages.size() && i<6;++i){
+                const int ry=545+static_cast<int>(i)*row_h;
+                DrawRect(renderer,140,ry,SCREEN_WIDTH-280,row_h-7,{255,255,255,12},true);
+                DrawRect(renderer,158,ry+14,8,24,{16,185,129,255},true);
+                DrawText(renderer,185,ry+18,downloaded_packages[i].substr(0,88),2,{225,235,248,255});
+            }
         }
-        if (lang == LANG_AR) {
-            const char* status_asset = "ui_status_ready";
-            if (download_status.find("Downloading") != std::string::npos) status_asset = "ui_status_downloading";
-            else if (download_status.find("already running") != std::string::npos) status_asset = "ui_status_busy";
-            else if (download_status.find("Installation started") != std::string::npos) status_asset = "ui_status_installing";
-            else if (download_status.find("not available") != std::string::npos) status_asset = "ui_status_unavailable";
-            else if (download_status.find("not started") != std::string::npos || download_status.find("already installed") != std::string::npos || download_status.find("Could not start") != std::string::npos ||
-                     download_status.find("failed") != std::string::npos || download_status.find("Failed") != std::string::npos) status_asset = "ui_status_failed";
-            else if (download_status.find("Downloaded") != std::string::npos) status_asset = "ui_status_downloaded";
-            DrawArabicAsset(renderer, status_asset, 170, 485, 900, 72);
-        } else {
-            DrawText(renderer, 170, 485, download_status.substr(0, 90), 2, {160,210,240,255});
-        }
-        // Draw a real percentage bar only when the HTTP response supplied a known content length.
-        const size_t percent_pos = download_status.find('%');
-        if (download_status.find("Downloading:") != std::string::npos && percent_pos != std::string::npos) {
-            size_t digits_begin = percent_pos;
-            while (digits_begin > 0 && download_status[digits_begin - 1] >= '0' &&
-                   download_status[digits_begin - 1] <= '9') --digits_begin;
-            int percent = 0;
-            for (size_t i = digits_begin; i < percent_pos; ++i)
-                percent = percent * 10 + (download_status[i] - '0');
-            percent = std::max(0, std::min(100, percent));
-            DrawRect(renderer, 170, 575, 1000, 18, {45, 55, 75, 230}, true);
-            if (percent > 0)
-                DrawRect(renderer, 170, 575, percent * 10, 18, {0, 190, 255, 255}, true);
-            DrawText(renderer, 1185, 570, std::to_string(percent) + "%", 2, {255,255,255,255});
-        }
+        DrawText(renderer,150,SCREEN_HEIGHT-94,"FILES: /DATA/HASHWASTORE/DOWNLOADS    |    INSTALLATION IS HANDED TO PS4 SYSTEM",1,{125,160,195,255});
     } else if (ui.current_tab == 3) {
         DrawRect(renderer,120,178,SCREEN_WIDTH-240,650,{8,14,27,238},true);
         DrawRect(renderer,120,178,SCREEN_WIDTH-240,650,{0,190,255,95},false);
