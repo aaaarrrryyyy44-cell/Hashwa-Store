@@ -151,8 +151,14 @@ static SDL_Texture* GetCachedTexture(SDL_Renderer* renderer, const std::string& 
         return texture;
     }
     pthread_mutex_lock(&g_asset_mutex);
-    if (g_asset_requests.size() < kAssetRequestLimit && g_asset_queued.insert(path).second) {
-        g_asset_requests.push_back(path);
+    if (g_asset_queued.find(path) == g_asset_queued.end()) {
+        // Keep the most recently focused assets ahead of stale carousel requests.
+        if (g_asset_requests.size() >= kAssetRequestLimit) {
+            g_asset_queued.erase(g_asset_requests.back());
+            g_asset_requests.pop_back();
+        }
+        g_asset_queued.insert(path);
+        g_asset_requests.push_front(path);
         pthread_cond_signal(&g_asset_cond);
     }
     pthread_mutex_unlock(&g_asset_mutex);
