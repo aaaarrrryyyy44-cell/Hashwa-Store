@@ -121,7 +121,7 @@ jobs:
             "$OO_LIB/crt1.o" \
             build/main.o build/ui.o \
             -o build/eboot.elf \
-            -lSDL2 -lSceAudioOut -lSceSysmodule -lSceNet -lSceHttp -lScePad -lSceVideoOut -lSceUserService -lSceBgft -lSceAppInstUtil -lkernel -lc -lc++
+            -lSDL2 -lSceAudioOut -lSceSysmodule -lSceNet -lSceSsl -lSceHttp -lScePad -lSceVideoOut -lSceUserService -lSceBgft -lSceAppInstUtil -lkernel -lc -lc++
 
           CREATE_FSELF=$(find "$OO_ROOT" -name "create-fself" | head -n 1)
           chmod +x "$CREATE_FSELF"
