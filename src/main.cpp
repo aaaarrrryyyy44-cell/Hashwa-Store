@@ -727,8 +727,8 @@ int main(int argc, char* argv[]) {
             if (scePadReadState(native_pad, &pad_data) == 0) {
                 struct PadButtonMap { uint32_t mask; Uint8 sdl_button; };
                 const PadButtonMap mappings[] = {
-                    {ORBIS_PAD_BUTTON_CROSS, settings.swap_confirm_buttons ? SDL_CONTROLLER_BUTTON_B : SDL_CONTROLLER_BUTTON_A},
-                    {ORBIS_PAD_BUTTON_CIRCLE, settings.swap_confirm_buttons ? SDL_CONTROLLER_BUTTON_A : SDL_CONTROLLER_BUTTON_B},
+                    {ORBIS_PAD_BUTTON_CROSS, static_cast<Uint8>(settings.swap_confirm_buttons ? SDL_CONTROLLER_BUTTON_B : SDL_CONTROLLER_BUTTON_A)},
+                    {ORBIS_PAD_BUTTON_CIRCLE, static_cast<Uint8>(settings.swap_confirm_buttons ? SDL_CONTROLLER_BUTTON_A : SDL_CONTROLLER_BUTTON_B)},
                     {ORBIS_PAD_BUTTON_SQUARE, SDL_CONTROLLER_BUTTON_X},
                     {ORBIS_PAD_BUTTON_TRIANGLE, SDL_CONTROLLER_BUTTON_Y},
                     {ORBIS_PAD_BUTTON_L1, SDL_CONTROLLER_BUTTON_LEFTSHOULDER},
