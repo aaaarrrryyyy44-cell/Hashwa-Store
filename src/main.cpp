@@ -26,7 +26,7 @@
 #include "settings.h"
 
 // تعريف الدالة الموجودة في ui.cpp
-void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games, const std::vector<GameItem>& apps, Language lang, const std::string& download_status, const std::vector<std::string>& downloaded_packages);
+void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games, const std::vector<GameItem>& apps, Language lang, const std::string& download_status, const std::vector<std::string>& downloaded_packages, bool network_online);
 
 
 extern "C" {
@@ -73,15 +73,35 @@ static std::string LowerAscii(std::string value) {
     return value;
 }
 
+static const std::vector<std::string>& CatalogCategories() {
+    static const std::vector<std::string> values = {"ALL","ACTION","ADVENTURE","RPG","SHOOTER","HORROR","SPORTS","RACING","STRATEGY","SURVIVAL","PLATFORMER","OTHER"};
+    return values;
+}
+
+static bool MatchesCategory(const GameItem& item, int category_index) {
+    const auto& categories = CatalogCategories();
+    if (category_index <= 0 || category_index >= static_cast<int>(categories.size())) return true;
+    const std::string category = LowerAscii(item.category);
+    const std::string wanted = LowerAscii(categories[category_index]);
+    if (wanted == "other") {
+        for (int i=1; i<static_cast<int>(categories.size())-1; ++i)
+            if (category.find(LowerAscii(categories[i])) != std::string::npos) return false;
+        return true;
+    }
+    return category.find(wanted) != std::string::npos;
+}
+
 static std::vector<GameItem> FilterCatalog(const std::vector<GameItem>& source,
                                                const std::string& query,
-                                               bool downloadable_only) {
+                                               bool downloadable_only,
+                                               int category_index) {
     const std::string needle = LowerAscii(query);
     std::vector<GameItem> filtered;
     for (const auto& item : source) {
         bool has_package = !item.base_pkg.empty() || !item.update_pkg.empty();
         for (const auto& dlc : item.dlcs) has_package = has_package || !dlc.url.empty();
         if (downloadable_only && !has_package) continue;
+        if (!MatchesCategory(item, category_index)) continue;
         if (!needle.empty()) {
             const std::string haystack = LowerAscii(item.id + " " + item.title_en + " " + item.title_ar + " " + item.category);
             if (haystack.find(needle) == std::string::npos) continue;
@@ -419,17 +439,18 @@ int main(int argc, char* argv[]) {
     // جهّز مجلد البيانات واختبر اتصال المكتبة بمصدر الكتالوج عند بدء التشغيل.
     mkdir("/data/HashwaStore", 0777);
     bool network_ready = InitializeNetwork();
+    bool network_online = false;
     if (startup_log.is_open()) {
         startup_log << "Network initialization: " << (network_ready ? "OK" : "FAILED") << std::endl;
         startup_log.flush();
     }
     std::vector<GameItem> games, apps;
     if (network_ready) {
-        const bool catalog_reachable = HttpDownloadFile(
+        network_online = HttpDownloadFile(
             URL_GAMES_JSON, "/data/HashwaStore/games.json"
         );
         if (startup_log.is_open()) {
-            startup_log << "Catalog HTTP fetch: " << (catalog_reachable ? "OK" : "FAILED") << std::endl;
+            startup_log << "Catalog HTTP fetch: " << (network_online ? "OK" : "FAILED") << std::endl;
             startup_log.flush();
         }
     }
@@ -597,8 +618,9 @@ int main(int argc, char* argv[]) {
     StoreUI ui;
     std::string cached_search_query;
     bool cached_downloadable_only = ui.downloadable_only;
-    std::vector<GameItem> filtered_games = FilterCatalog(games, ui.search_query, ui.downloadable_only);
-    std::vector<GameItem> filtered_apps = FilterCatalog(apps, ui.search_query, ui.downloadable_only);
+    int cached_category = ui.selected_category;
+    std::vector<GameItem> filtered_games = FilterCatalog(games, ui.search_query, ui.downloadable_only, ui.selected_category);
+    std::vector<GameItem> filtered_apps = FilterCatalog(apps, ui.search_query, ui.downloadable_only, ui.selected_category);
     bool running = true;
     SDL_Event event;
 
@@ -621,7 +643,8 @@ int main(int argc, char* argv[]) {
                     {ORBIS_PAD_BUTTON_DOWN, SDL_CONTROLLER_BUTTON_DPAD_DOWN},
                     {ORBIS_PAD_BUTTON_LEFT, SDL_CONTROLLER_BUTTON_DPAD_LEFT},
                     {ORBIS_PAD_BUTTON_RIGHT, SDL_CONTROLLER_BUTTON_DPAD_RIGHT},
-                    {ORBIS_PAD_BUTTON_OPTIONS, SDL_CONTROLLER_BUTTON_START}
+                    {ORBIS_PAD_BUTTON_OPTIONS, SDL_CONTROLLER_BUTTON_START},
+                    {ORBIS_PAD_BUTTON_SHARE, SDL_CONTROLLER_BUTTON_BACK}
                 };
                 for (const auto& mapping : mappings) {
                     const bool pressed = (pad_data.buttons & mapping.mask) != 0;
@@ -659,11 +682,12 @@ int main(int argc, char* argv[]) {
                 previous_pad_buttons = pad_data.buttons;
             }
         }
-        if (cached_search_query != ui.search_query || cached_downloadable_only != ui.downloadable_only) {
-            filtered_games = FilterCatalog(games, ui.search_query, ui.downloadable_only);
-            filtered_apps = FilterCatalog(apps, ui.search_query, ui.downloadable_only);
+        if (cached_search_query != ui.search_query || cached_downloadable_only != ui.downloadable_only || cached_category != ui.selected_category) {
+            filtered_games = FilterCatalog(games, ui.search_query, ui.downloadable_only, ui.selected_category);
+            filtered_apps = FilterCatalog(apps, ui.search_query, ui.downloadable_only, ui.selected_category);
             cached_search_query = ui.search_query;
             cached_downloadable_only = ui.downloadable_only;
+            cached_category = ui.selected_category;
             ui.selected_game_idx = 0;
         }
         StoreStrings strings = GetStrings(settings.current_lang);
@@ -784,6 +808,18 @@ int main(int argc, char* argv[]) {
                         } else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0) {
                             ui.show_game_modal = true;
                             ui.modal_option_idx = 0;
+                        } else if (ui.current_tab == 3) {
+                            if (ui.selected_setting_idx == 0)
+                                settings.cover_size = (settings.cover_size == COVER_LARGE) ? COVER_SMALL : static_cast<CoverSize>(static_cast<int>(settings.cover_size) + 1);
+                            else
+                                settings.theme_index = (settings.theme_index + 1) % static_cast<int>(settings.themes.size());
+                            settings.Save();
+                        }
+                        break;
+                    case SDL_CONTROLLER_BUTTON_BACK:
+                        if (ui.current_tab == 0 || ui.current_tab == 1) {
+                            ui.selected_category = (ui.selected_category + 1) % static_cast<int>(CatalogCategories().size());
+                            ui.selected_game_idx = 0;
                         }
                         break;
                     case SDL_CONTROLLER_BUTTON_Y:
@@ -811,7 +847,7 @@ int main(int argc, char* argv[]) {
         if (!active_items.empty() && ui.selected_game_idx >= static_cast<int>(active_items.size())) ui.selected_game_idx = 0;
         if (active_items.empty()) ui.selected_game_idx = 0;
         const std::vector<std::string> downloaded_packages = (ui.current_tab == 2) ? ListDownloadedPackages() : std::vector<std::string>();
-        RenderStoreUI(renderer, ui, active_theme, settings.cover_size, filtered_games, filtered_apps, settings.current_lang, GetDownloadStatus(), downloaded_packages);
+        RenderStoreUI(renderer, ui, active_theme, settings.cover_size, filtered_games, filtered_apps, settings.current_lang, GetDownloadStatus(), downloaded_packages, network_online);
 
         // تحديث الشاشة
         SDL_RenderPresent(renderer);
