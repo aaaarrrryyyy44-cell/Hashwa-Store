@@ -599,8 +599,7 @@ int main(int argc, char* argv[]) {
     std::string cached_search_query;
     bool cached_downloadable_only = ui.downloadable_only;
     std::vector<GameItem> filtered_games = FilterCatalog(games, ui.search_query, ui.downloadable_only);
-    filtered_apps = FilterCatalog(apps, ui.search_query, ui.downloadable_only);
-    std::vector<GameItem> filtered_apps = apps;
+    std::vector<GameItem> filtered_apps = FilterCatalog(apps, ui.search_query, ui.downloadable_only);
     bool running = true;
     SDL_Event event;
 
