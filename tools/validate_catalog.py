@@ -18,8 +18,8 @@ if len(ids) != len(set(ids)):
 
 apps = [item for item in items if item.get("item_type") == "app"]
 games = [item for item in items if item.get("item_type") != "app"]
-if len(games) != 200:
-    raise SystemExit(f"expected 200 games, found {len(games)}")
+if len(games) != 201:
+    raise SystemExit(f"expected 201 games, found {len(games)}")
 # Apps are optional. Only include an app when its compatibility is explicitly
 # verified for the target PS4 firmware; an empty apps section is valid.
 for app in apps:
