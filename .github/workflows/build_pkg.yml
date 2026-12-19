@@ -1,5 +1,8 @@
 # Package build also validates the controller and catalogue UI feature branch.
 name: Build PS4 PKG
+concurrency:
+  group: hashwa-store-ps4-pkg
+  cancel-in-progress: true
 on:
   push:
     branches: [ "main", "feature/controller-ui-polish", "fix/download-ui-performance" ]
