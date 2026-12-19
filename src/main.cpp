@@ -146,7 +146,9 @@ static void ParsePackageLinks(const nlohmann::json& item, const char* array_key,
                 link.name = "Package " + std::to_string(output.size() + 1);
                 link.url = entry.get<std::string>();
             } else if (entry.is_object()) {
-                link.name = entry.value("name", entry.value("name_en", entry.value("title", std::string("Package ") + std::to_string(output.size() + 1)));
+                link.name = entry.value("name", std::string());
+                if (link.name.empty()) link.name = entry.value("name_en", std::string());
+                if (link.name.empty()) link.name = entry.value("title", std::string("Package ") + std::to_string(output.size() + 1));
                 link.url = entry.value("url", entry.value("download_url", std::string()));
                 link.size = entry.value("size", std::string());
             }
@@ -522,12 +524,31 @@ int main(int argc, char* argv[]) {
                                 entry.name_en = dlc.value("name_en", std::string());
                                 entry.size = dlc.value("size", std::string());
                                 entry.url = dlc.value("url", std::string());
-                                if (entry.url.empty() && dlc.contains("urls") && dlc["urls"].is_array() && !dlc["urls"].empty()) {
-                                    const auto& first_url = dlc["urls"][0];
-                                    if (first_url.is_string()) entry.url = first_url.get<std::string>();
-                                    else if (first_url.is_object()) entry.url = first_url.value("url", std::string());
+                                if (!entry.url.empty()) game.dlcs.push_back(entry);
+                                if (dlc.contains("urls") && dlc["urls"].is_array()) {
+                                    int link_number = 0;
+                                    for (const auto& package : dlc["urls"]) {
+                                        std::string url;
+                                        std::string package_name;
+                                        std::string package_size = entry.size;
+                                        if (package.is_string()) url = package.get<std::string>();
+                                        else if (package.is_object()) {
+                                            url = package.value("url", package.value("download_url", std::string()));
+                                            package_name = package.value("name", package.value("name_en", std::string()));
+                                            package_size = package.value("size", package_size);
+                                        }
+                                        if (url.compare(0, 8, "https://") == 0 || url.compare(0, 7, "http://") == 0) {
+                                            DlcItem linked = entry;
+                                            linked.url = url;
+                                            if (!package_name.empty()) linked.name_en = package_name;
+                                            else if (dlc["urls"].size() > 1) linked.name_en += " " + std::to_string(++link_number);
+                                            linked.size = package_size;
+                                            game.dlcs.push_back(linked);
+                                        }
+                                    }
+                                } else if (entry.url.empty()) {
+                                    game.dlcs.push_back(entry);
                                 }
-                                game.dlcs.push_back(entry);
                             }
                         }
                         game.cover_url = item.value("cover_url", std::string());
