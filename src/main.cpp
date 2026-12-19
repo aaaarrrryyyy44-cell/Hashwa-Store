@@ -119,9 +119,46 @@ static char SearchKeyValue(int index) {
 
 static int ModalOptionCount(const std::vector<GameItem>& items, int selected_index) {
     if (items.empty() || selected_index < 0 || selected_index >= static_cast<int>(items.size())) return 1;
-    const GameItem& item = items[selected_index];
-    if (item.item_type == "app") return 1;
-    return 2 + std::max(1, static_cast<int>(item.dlcs.size()));
+    return items[selected_index].item_type == "app" ? 1 : 3;
+}
+
+static const std::vector<PackageLink>& GetPackageLinks(const GameItem& game, int category) {
+    static const std::vector<PackageLink> empty;
+    if (category == 0) return game.base_packages;
+    if (category == 1) return game.update_packages;
+    if (category == 2) {
+        static thread_local std::vector<PackageLink> dlc_links;
+        dlc_links.clear();
+        for (const auto& dlc : game.dlcs)
+            if (!dlc.url.empty()) dlc_links.push_back({dlc.name_en.empty() ? dlc.name_ar : dlc.name_en, dlc.url, dlc.size});
+        return dlc_links;
+    }
+    return empty;
+}
+
+static void ParsePackageLinks(const nlohmann::json& item, const char* array_key,
+                              const char* legacy_key, std::vector<PackageLink>& output) {
+    output.clear();
+    if (item.contains(array_key) && item[array_key].is_array()) {
+        for (const auto& entry : item[array_key]) {
+            PackageLink link;
+            if (entry.is_string()) {
+                link.name = "Package " + std::to_string(output.size() + 1);
+                link.url = entry.get<std::string>();
+            } else if (entry.is_object()) {
+                link.name = entry.value("name", entry.value("name_en", entry.value("title", std::string("Package ") + std::to_string(output.size() + 1)));
+                link.url = entry.value("url", entry.value("download_url", std::string()));
+                link.size = entry.value("size", std::string());
+            }
+            if (link.url.compare(0, 8, "https://") == 0 || link.url.compare(0, 7, "http://") == 0)
+                output.push_back(link);
+        }
+    }
+    if (output.empty()) {
+        const std::string legacy = item.value(legacy_key, std::string());
+        if (legacy.compare(0, 8, "https://") == 0 || legacy.compare(0, 7, "http://") == 0)
+            output.push_back({legacy_key == std::string("base_pkg_url") ? "Base game" : "Update", legacy, std::string()});
+    }
 }
 
 static int g_net_pool = -1;
@@ -485,13 +522,20 @@ int main(int argc, char* argv[]) {
                                 entry.name_en = dlc.value("name_en", std::string());
                                 entry.size = dlc.value("size", std::string());
                                 entry.url = dlc.value("url", std::string());
+                                if (entry.url.empty() && dlc.contains("urls") && dlc["urls"].is_array() && !dlc["urls"].empty()) {
+                                    const auto& first_url = dlc["urls"][0];
+                                    if (first_url.is_string()) entry.url = first_url.get<std::string>();
+                                    else if (first_url.is_object()) entry.url = first_url.value("url", std::string());
+                                }
                                 game.dlcs.push_back(entry);
                             }
                         }
                         game.cover_url = item.value("cover_url", std::string());
                         game.bg_url = item.value("bg_url", std::string());
-                        game.base_pkg = item.value("base_pkg_url", std::string());
-                        game.update_pkg = item.value("update_pkg_url", std::string());
+                        ParsePackageLinks(item, "base_pkg_urls", "base_pkg_url", game.base_packages);
+                        ParsePackageLinks(item, "update_pkg_urls", "update_pkg_url", game.update_packages);
+                        game.base_pkg = game.base_packages.empty() ? std::string() : game.base_packages.front().url;
+                        game.update_pkg = game.update_packages.empty() ? std::string() : game.update_packages.front().url;
                         if (game.item_type == "app") {
                             // Never show an app unless the catalog explicitly verifies support
                             // for this console firmware. Unknown compatibility is treated as unsafe.
