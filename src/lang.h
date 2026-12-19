@@ -43,8 +43,8 @@ inline StoreStrings GetStrings(Language lang) {
         s.size_small          = "صغير";
         s.size_medium         = "متوسط";
         s.size_large          = "كبير";
-        s.status_downloading  = "جاري التحميل...";
-        s.status_installing   = "جاري التثبيت...";
+        s.status_downloading  = "جارٍ التحميل...";
+        s.status_installing   = "جارٍ التثبيت...";
         s.status_completed    = "اكتمل التثبيت";
     } else {
         s.store_title         = "Hashwa Store";
