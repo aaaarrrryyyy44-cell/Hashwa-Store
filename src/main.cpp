@@ -113,10 +113,22 @@ static std::vector<GameItem> FilterCatalog(const std::vector<GameItem>& source,
     return filtered;
 }
 
-static char SearchKeyValue(int index) {
-    static const char keys[] = "0123456789QWERTYUIOPASDFGHJKL ZXCVBNM";
-    if (index >= 0 && index < 37) return keys[index];
-    return 0;
+static std::string SearchKeyValue(int index, Language language) {
+    static const char* english[] = {"0","1","2","3","4","5","6","7","8","9",
+        "Q","W","E","R","T","Y","U","I","O","P","A","S","D","F","G","H","J","K","L"," ",
+        "Z","X","C","V","B","N","M"};
+    static const char* arabic[] = {"0","1","2","3","4","5","6","7","8","9",
+        "ض","ص","ث","ق","ف","غ","ع","ه","خ","ح","ج","د","ش","س","ي","ب","ل","ا","ت","ن",
+        "م","ك","ة","و","ز","ظ","ط"};
+    if (index < 0 || index >= 37) return std::string();
+    return language == LANG_AR ? arabic[index] : english[index];
+}
+
+static void RemoveLastUtf8Codepoint(std::string& value) {
+    if (value.empty()) return;
+    size_t pos = value.size() - 1;
+    while (pos > 0 && (static_cast<unsigned char>(value[pos]) & 0xC0) == 0x80) --pos;
+    value.erase(pos);
 }
 
 static int ModalOptionCount(const std::vector<GameItem>& items, int selected_index) {
@@ -853,7 +865,7 @@ int main(int argc, char* argv[]) {
                         case SDL_CONTROLLER_BUTTON_DPAD_DOWN: ui.search_key_idx = (ui.search_key_idx + 10) % 40; break;
                         case SDL_CONTROLLER_BUTTON_A: {
                             if (ui.search_key_idx == 37) {
-                                if (!ui.search_query.empty()) ui.search_query.pop_back();
+                                RemoveLastUtf8Codepoint(ui.search_query);
                             } else if (ui.search_key_idx == 38) {
                                 ui.search_query.clear();
                             } else if (ui.search_key_idx == 39) {
