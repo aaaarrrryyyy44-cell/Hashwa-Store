@@ -44,7 +44,7 @@ public:
         mkdir("/data/HashwaStore", 0777);
         std::ofstream file(SETTINGS_FILE_PATH);
         if (file.is_open()) {
-            file << 4 << "\n"; // Settings format version.
+            file << 5 << "\n"; // Settings format version.
             file << (int)current_lang << "\n";
             file << theme_index << "\n";
             file << (int)cover_size << "\n";
@@ -61,7 +61,13 @@ public:
             int format_or_legacy_lang = 0;
             int lang_val = (int)LANG_EN, t_idx = 0, c_size = 1;
             file >> format_or_legacy_lang;
-            if (format_or_legacy_lang == 4) {
+            if (format_or_legacy_lang == 5) {
+                int swap_buttons = 0, sound = 1;
+                file >> lang_val >> t_idx >> c_size >> swap_buttons >> sound;
+                current_lang = (lang_val == (int)LANG_AR) ? LANG_AR : LANG_EN;
+                swap_confirm_buttons = (swap_buttons != 0);
+                sound_enabled = (sound != 0);
+            } else if (format_or_legacy_lang == 4) {
                 int swap_buttons = 0, sound = 1;
                 file >> lang_val >> t_idx >> c_size >> swap_buttons >> sound;
                 current_lang = LANG_EN;
