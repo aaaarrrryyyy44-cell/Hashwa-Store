@@ -207,3 +207,13 @@ Resume from “Next batch — Batch 2”. Preserve the requirements above and up
 - Localized the settings/download panels and the no-PKG-link state with the existing pre-shaped Arabic bitmap assets. Dynamic settings values remain in Latin text because the glyph atlas is ASCII-only; Arabic game titles use the shaped Arabic title bitmaps.
 - Corrected DLC availability labels to require an actual DLC URL, not merely a DLC metadata entry.
 - Build run #243 exposed an unsupported OpenOrbis constant for the Share button. Replaced it with the verified `ORBIS_PAD_BUTTON_R3` mapping from the OpenOrbis pad header; later build runs are in progress. The current latest source commit is `d42b82d126795f50c471b5ee2dcb71fc444017c3`; wait for its Actions result before considering a PKG deliverable.
+
+
+## Batch 9 — final CI package validation
+
+- Latest source commit: `616a142afdf8557322914c441e33bc050ed03cde` on `fix/download-ui-performance`.
+- GitHub Actions build #257 (run ID `50441462977`) completed successfully. Catalogue validation passed: 101 games, 0 firmware-verified apps, 101 unique IDs. The EBOOT compile, PKG creation, and artifact upload steps all passed.
+- Build output preserves the original update identity: TITLE_ID `HSHW00001`, CONTENT_ID `IV0000-HSHW00001_00-HASHWASTORE00001`, APP_VER `01.04`.
+- Artifact: `Hashwa-Store-PKG`, ID `17290667907`, 190,132,454 bytes compressed artifact, expires 2027-03-19. Artifact SHA-256: `491ba346f428f5eed3484399801b173b0dfa56943c66bf2f0c948ee20ecc6a49`.
+- Downloaded and extracted the artifact in the working container. The resulting `Hashwa-Store.pkg` is 190,709,760 bytes and has the expected PS4 PKG magic `7f434e54`. PKG SHA-256: `d722bcbcbc7b3ad5a0781a81079af2e8c262ef8aa85fbd3229edf0740b0b1e04`.
+- This verifies CI build/package creation and PKG header only. It does not prove PS4 installation, controller response, display performance, network transfer, or BGFT installation on physical hardware; the user must test the new package on the PS4.
