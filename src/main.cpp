@@ -174,13 +174,14 @@ static bool HttpDownloadFile(const std::string& url, const std::string& output_p
             long long last_reported_bytes = 0;
             bool readError = false;
             int readBytes = 0;
-            const std::string progress_name = display_name.empty() ? "Store data" : display_name;
-            UpdateDownloadProgress(progress_name, 0, static_cast<long long>(content_length));
+            const std::string progress_name = display_name;
+            if (!progress_name.empty())
+                UpdateDownloadProgress(progress_name, 0, static_cast<long long>(content_length));
             while ((readBytes = sceHttpReadData(reqId, buffer, sizeof(buffer))) > 0) {
                 file.write(reinterpret_cast<const char*>(buffer), readBytes);
                 if (!file.good()) { readError = true; break; }
                 totalBytes += readBytes;
-                if (totalBytes - last_reported_bytes >= 1024 * 1024) {
+                if (!progress_name.empty() && totalBytes - last_reported_bytes >= 1024 * 1024) {
                     UpdateDownloadProgress(progress_name, totalBytes, static_cast<long long>(content_length));
                     last_reported_bytes = totalBytes;
                 }
@@ -188,7 +189,8 @@ static bool HttpDownloadFile(const std::string& url, const std::string& output_p
             file.close();
             if (content_length > 0 && totalBytes != static_cast<long long>(content_length))
                 readError = true;
-            UpdateDownloadProgress(progress_name, totalBytes, static_cast<long long>(content_length));
+            if (!progress_name.empty())
+                UpdateDownloadProgress(progress_name, totalBytes, static_cast<long long>(content_length));
             success = !readError && readBytes == 0 && totalBytes > 0;
             if (!success) remove(output_path.c_str());
         }
