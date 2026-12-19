@@ -112,7 +112,7 @@ static void PumpAssetUploads(SDL_Renderer* renderer) {
         }
         SDL_Texture* texture = SDL_CreateTextureFromSurface(renderer, item.surface);
         SDL_FreeSurface(item.surface);
-        if (!texture) { g_asset_failed.insert(item.path); continue; }
+        if (!texture) { RememberAssetFailure(item.path); continue; }
         SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
         auto old = g_asset_textures.find(item.path);
         if (old != g_asset_textures.end()) SDL_DestroyTexture(old->second);
