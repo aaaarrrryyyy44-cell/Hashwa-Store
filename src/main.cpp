@@ -623,6 +623,7 @@ int main(int argc, char* argv[]) {
         startup_log.flush();
     }
     uint32_t previous_pad_buttons = 0;
+    bool pad_direction_was_pressed[4] = {};
     uint32_t pad_direction_started[4] = {};
     uint32_t pad_direction_last_repeat[4] = {};
 
@@ -716,8 +717,8 @@ int main(int argc, char* argv[]) {
                     {ORBIS_PAD_BUTTON_R3, SDL_CONTROLLER_BUTTON_BACK}
                 };
                 for (const auto& mapping : mappings) {
-                    const bool pressed = (pad_data.buttons & mapping.mask) != 0;
-                    const bool was_pressed = (previous_pad_buttons & mapping.mask) != 0;
+                    bool pressed = (pad_data.buttons & mapping.mask) != 0;
+                    bool was_pressed = (previous_pad_buttons & mapping.mask) != 0;
                     int direction_slot = -1;
                     if (mapping.mask == ORBIS_PAD_BUTTON_UP) direction_slot = 0;
                     else if (mapping.mask == ORBIS_PAD_BUTTON_DOWN) direction_slot = 1;
@@ -725,10 +726,20 @@ int main(int argc, char* argv[]) {
                     else if (mapping.mask == ORBIS_PAD_BUTTON_RIGHT) direction_slot = 3;
                     bool emit = pressed && !was_pressed;
                     if (direction_slot >= 0) {
+                        // Combine D-pad and left-stick input. A 62-point dead zone
+                        // around the 128 centre prevents drift on worn controllers.
+                        const int stick_x = static_cast<int>(pad_data.leftStick.x);
+                        const int stick_y = static_cast<int>(pad_data.leftStick.y);
+                        if (direction_slot == 0) pressed = pressed || stick_y <= 66;
+                        else if (direction_slot == 1) pressed = pressed || stick_y >= 190;
+                        else if (direction_slot == 2) pressed = pressed || stick_x <= 66;
+                        else if (direction_slot == 3) pressed = pressed || stick_x >= 190;
+                        was_pressed = pad_direction_was_pressed[direction_slot];
                         const uint32_t now = SDL_GetTicks();
                         if (pressed && !was_pressed) {
                             pad_direction_started[direction_slot] = now;
                             pad_direction_last_repeat[direction_slot] = now;
+                            emit = true;
                         } else if (pressed && pad_direction_started[direction_slot] &&
                                    now - pad_direction_started[direction_slot] >= 230 &&
                                    now - pad_direction_last_repeat[direction_slot] >= 85) {
@@ -738,6 +749,7 @@ int main(int argc, char* argv[]) {
                             pad_direction_started[direction_slot] = 0;
                             pad_direction_last_repeat[direction_slot] = 0;
                         }
+                        pad_direction_was_pressed[direction_slot] = pressed;
                     }
                     if (emit) {
                         SDL_Event pad_event = {};
