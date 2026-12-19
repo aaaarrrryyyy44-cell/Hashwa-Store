@@ -7,11 +7,153 @@
 #include <array>
 #include <cmath>
 #include <string>
+#include <deque>
+#include <set>
+#include <pthread.h>
+#include <stdint.h>
 
 
 // Runtime text renderer: UTF-8 Arabic is shaped and visually reordered
 // before lookup in the bundled Unicode glyph atlas. Static UI labels use
 // pre-shaped Arabic bitmap assets generated during the package build.
+
+struct AssetSurfaceResult { std::string path; SDL_Surface* surface; };
+static std::map<std::string, SDL_Texture*> g_asset_textures;
+static std::map<std::string, uint64_t> g_asset_last_used;
+static std::set<std::string> g_asset_queued;
+static std::set<std::string> g_asset_failed;
+static std::deque<std::string> g_asset_requests;
+static std::deque<AssetSurfaceResult> g_asset_completed;
+static pthread_mutex_t g_asset_mutex = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t g_asset_cond = PTHREAD_COND_INITIALIZER;
+static pthread_t g_asset_thread;
+static bool g_asset_thread_started = false;
+static bool g_asset_stop = false;
+static SDL_Renderer* g_asset_renderer = nullptr;
+static uint64_t g_asset_frame = 0;
+static const size_t kTextureCacheLimit = 64;
+
+static void* AssetLoaderThread(void*) {
+    for (;;) {
+        pthread_mutex_lock(&g_asset_mutex);
+        while (g_asset_requests.empty() && !g_asset_stop)
+            pthread_cond_wait(&g_asset_cond, &g_asset_mutex);
+        if (g_asset_stop && g_asset_requests.empty()) {
+            pthread_mutex_unlock(&g_asset_mutex);
+            break;
+        }
+        const std::string path = g_asset_requests.front();
+        g_asset_requests.pop_front();
+        pthread_mutex_unlock(&g_asset_mutex);
+        SDL_Surface* surface = SDL_LoadBMP(path.c_str());
+        pthread_mutex_lock(&g_asset_mutex);
+        g_asset_completed.push_back({path, surface});
+        pthread_mutex_unlock(&g_asset_mutex);
+    }
+    return nullptr;
+}
+
+static bool EnsureAssetLoader() {
+    if (g_asset_thread_started) return true;
+    g_asset_stop = false;
+    if (pthread_create(&g_asset_thread, nullptr, AssetLoaderThread, nullptr) != 0) return false;
+    g_asset_thread_started = true;
+    return true;
+}
+
+static void PumpAssetUploads(SDL_Renderer* renderer) {
+    if (g_asset_renderer != renderer) {
+        for (auto& item : g_asset_textures) SDL_DestroyTexture(item.second);
+        g_asset_textures.clear();
+        g_asset_last_used.clear();
+        g_asset_failed.clear();
+        g_asset_renderer = renderer;
+    }
+    ++g_asset_frame;
+    std::deque<AssetSurfaceResult> ready;
+    pthread_mutex_lock(&g_asset_mutex);
+    ready.swap(g_asset_completed);
+    pthread_mutex_unlock(&g_asset_mutex);
+    for (auto& item : ready) {
+        pthread_mutex_lock(&g_asset_mutex);
+        g_asset_queued.erase(item.path);
+        pthread_mutex_unlock(&g_asset_mutex);
+        if (!item.surface) {
+            g_asset_failed.insert(item.path);
+            continue;
+        }
+        SDL_Texture* texture = SDL_CreateTextureFromSurface(renderer, item.surface);
+        SDL_FreeSurface(item.surface);
+        if (!texture) { g_asset_failed.insert(item.path); continue; }
+        SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+        auto old = g_asset_textures.find(item.path);
+        if (old != g_asset_textures.end()) SDL_DestroyTexture(old->second);
+        g_asset_textures[item.path] = texture;
+        g_asset_last_used[item.path] = g_asset_frame;
+    }
+    while (g_asset_textures.size() > kTextureCacheLimit) {
+        auto victim = g_asset_last_used.end();
+        for (auto it = g_asset_last_used.begin(); it != g_asset_last_used.end(); ++it)
+            if (victim == g_asset_last_used.end() || it->second < victim->second) victim = it;
+        if (victim == g_asset_last_used.end()) break;
+        auto texture = g_asset_textures.find(victim->first);
+        if (texture != g_asset_textures.end()) { SDL_DestroyTexture(texture->second); g_asset_textures.erase(texture); }
+        g_asset_last_used.erase(victim);
+    }
+}
+
+static SDL_Texture* GetCachedTexture(SDL_Renderer* renderer, const std::string& path) {
+    PumpAssetUploads(renderer);
+    auto it = g_asset_textures.find(path);
+    if (it != g_asset_textures.end()) {
+        g_asset_last_used[path] = g_asset_frame;
+        return it->second;
+    }
+    if (g_asset_failed.find(path) != g_asset_failed.end()) return nullptr;
+    if (!EnsureAssetLoader()) {
+        SDL_Surface* surface = SDL_LoadBMP(path.c_str());
+        if (!surface) { g_asset_failed.insert(path); return nullptr; }
+        SDL_Texture* texture = SDL_CreateTextureFromSurface(renderer, surface);
+        SDL_FreeSurface(surface);
+        if (texture) {
+            SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+            g_asset_textures[path] = texture;
+            g_asset_last_used[path] = g_asset_frame;
+        }
+        return texture;
+    }
+    pthread_mutex_lock(&g_asset_mutex);
+    if (g_asset_queued.insert(path).second) {
+        g_asset_requests.push_back(path);
+        pthread_cond_signal(&g_asset_cond);
+    }
+    pthread_mutex_unlock(&g_asset_mutex);
+    return nullptr;
+}
+
+void ShutdownStoreUIResources(SDL_Renderer* renderer) {
+    if (g_asset_thread_started) {
+        pthread_mutex_lock(&g_asset_mutex);
+        g_asset_stop = true;
+        g_asset_requests.clear();
+        pthread_cond_broadcast(&g_asset_cond);
+        pthread_mutex_unlock(&g_asset_mutex);
+        pthread_join(g_asset_thread, nullptr);
+        g_asset_thread_started = false;
+    }
+    pthread_mutex_lock(&g_asset_mutex);
+    for (auto& item : g_asset_completed) if (item.surface) SDL_FreeSurface(item.surface);
+    g_asset_completed.clear();
+    g_asset_queued.clear();
+    pthread_mutex_unlock(&g_asset_mutex);
+    for (auto& item : g_asset_textures) SDL_DestroyTexture(item.second);
+    g_asset_textures.clear();
+    g_asset_last_used.clear();
+    g_asset_failed.clear();
+    g_asset_renderer = nullptr;
+    (void)renderer;
+}
+
 static bool ContainsArabic(const std::string& value) {
     for(size_t i=0;i+1<value.size();++i){
         const unsigned char a=static_cast<unsigned char>(value[i]);
@@ -57,25 +199,9 @@ static void DrawTextFit(SDL_Renderer* renderer, int x, int y, int max_width,
 }
 
 static bool DrawArabicAsset(SDL_Renderer* renderer, const std::string& name, int x, int y, int width, int height) {
-    static std::map<std::string, SDL_Texture*> cache;
-    static SDL_Renderer* cache_renderer = nullptr;
-    if (cache_renderer != renderer) {
-        for (auto& entry : cache) SDL_DestroyTexture(entry.second);
-        cache.clear(); cache_renderer = renderer;
-    }
-    auto it = cache.find(name);
-    SDL_Texture* texture = (it == cache.end()) ? nullptr : it->second;
-    if (!texture) {
-        const std::string path = std::string("/app0/assets/AR_") + name + ".bmp";
-        SDL_Surface* surface = SDL_LoadBMP(path.c_str());
-        if (!surface) return false;
-        SDL_SetColorKey(surface, SDL_TRUE, SDL_MapRGB(surface->format, 0, 0, 0));
-        texture = SDL_CreateTextureFromSurface(renderer, surface);
-        SDL_FreeSurface(surface);
-        if (!texture) return false;
-        SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
-        cache[name] = texture;
-    }
+    const std::string path = std::string("/app0/assets/AR_") + name + ".bmp";
+    SDL_Texture* texture = GetCachedTexture(renderer, path);
+    if (!texture) return false;
     SDL_Rect target = {x, y, width, height};
     SDL_RenderCopy(renderer, texture, nullptr, &target);
     return true;
@@ -120,48 +246,75 @@ static void DrawNeonGlow(SDL_Renderer* renderer, int x, int y, int w, int h, SDL
 }
 
 // رسم الخلفية الفضائية المتدرجة (Dark Mode Orbis Edition)
-void RenderOrbisBackground(SDL_Renderer* renderer, const GameItem* selected_game) {
-    // Use the selected game's cover as a cinematic backdrop, darkened for readable UI.
+void RenderOrbisBackground(SDL_Renderer* renderer, const GameItem* selected_game, float dt) {
+    struct BackdropState {
+        std::string selected_id;
+        std::string from_path;
+        std::string target_path;
+        float blend = 1.0f;
+    };
+    static BackdropState state;
+    std::string desired_id = selected_game ? selected_game->id : std::string();
+    if (desired_id != state.selected_id) {
+        state.selected_id = desired_id;
+        state.from_path = state.target_path;
+        state.target_path.clear();
+        state.blend = 0.0f;
+    }
+    SDL_Texture* target = nullptr;
+    std::string target_path;
     if (selected_game && !selected_game->id.empty()) {
-        static std::string cached_id;
-        static SDL_Texture* backdrop = nullptr;
-        if (cached_id != selected_game->id) {
-            if (backdrop) SDL_DestroyTexture(backdrop);
-            backdrop = nullptr;
-            cached_id = selected_game->id;
-            const std::string background_path = std::string("/app0/assets/BG_") + selected_game->id + ".bmp";
-            const std::string cover_path = std::string("/app0/assets/") + selected_game->id + ".bmp";
-            SDL_Surface* surface = SDL_LoadBMP(background_path.c_str());
-            if (!surface) surface = SDL_LoadBMP(cover_path.c_str());
-            if (surface) {
-                backdrop = SDL_CreateTextureFromSurface(renderer, surface);
-                SDL_FreeSurface(surface);
-                if (backdrop) SDL_SetTextureBlendMode(backdrop, SDL_BLENDMODE_BLEND);
-            }
+        const std::string bg = std::string("/app0/assets/BG_") + selected_game->id + ".bmp";
+        const std::string cover = std::string("/app0/assets/") + selected_game->id + ".bmp";
+        target = GetCachedTexture(renderer, bg);
+        if (target) target_path = bg;
+        else {
+            target = GetCachedTexture(renderer, cover);
+            if (target) target_path = cover;
         }
-        if (backdrop) {
-            SDL_SetTextureAlphaMod(backdrop, 255);
+    }
+    if (target && target_path != state.target_path) {
+        if (!state.target_path.empty()) state.from_path = state.target_path;
+        state.target_path = target_path;
+        state.blend = 0.0f;
+    }
+    const float step = std::max(0.0f, std::min(dt, 0.05f));
+    if (target) state.blend = std::min(1.0f, state.blend + step / 0.35f);
+
+    // Low-cost ambient fallback: slow drifting glow orbs behind the darkened art.
+    DrawRect(renderer, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, {7, 10, 22, 255}, true);
+    const float t = static_cast<float>(SDL_GetTicks()) * 0.00018f;
+    for (int i = 0; i < 5; ++i) {
+        const float phase = t + i * 1.2566f;
+        const int cx = static_cast<int>(SCREEN_WIDTH * (0.5f + 0.42f * std::sin(phase * 0.72f + i)));
+        const int cy = static_cast<int>(SCREEN_HEIGHT * (0.5f + 0.34f * std::cos(phase * 0.53f + i * 0.7f)));
+        const int radius = 65 + (i % 3) * 24;
+        for (int ring = 3; ring >= 1; --ring)
+            DrawRect(renderer, cx - radius * ring / 3, cy - radius * ring / 3,
+                     radius * 2 * ring / 3, radius * 2 * ring / 3,
+                     i % 2 ? SDL_Color{80, 55, 190, static_cast<Uint8>(5 + ring * 2)}
+                           : SDL_Color{0, 155, 220, static_cast<Uint8>(5 + ring * 2)}, true);
+    }
+    if (!state.from_path.empty() && state.blend < 1.0f) {
+        SDL_Texture* previous = GetCachedTexture(renderer, state.from_path);
+        if (previous) {
+            SDL_SetTextureAlphaMod(previous, static_cast<Uint8>(255.0f * (1.0f - state.blend)));
             SDL_Rect full = {0, 0, SCREEN_WIDTH, SCREEN_HEIGHT};
-            SDL_RenderCopy(renderer, backdrop, nullptr, &full);
+            SDL_RenderCopy(renderer, previous, nullptr, &full);
+            SDL_SetTextureAlphaMod(previous, 255);
         }
     }
-    // Dark cinematic overlay keeps text legible over each game's changing artwork.
-    DrawRect(renderer, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, {4, 6, 12, 170}, true);
-
-    // هالة زرقاء كهربائية في أعلى اليمين
-    DrawRect(renderer, SCREEN_WIDTH - 680, 0, 680, 420, {0, 114, 255, 26}, true);
-    // هالة بنفسجية ملكية (Orbis Purple) في أعلى اليسار
-    DrawRect(renderer, 0, 0, 620, 380, {139, 92, 246, 24}, true);
-    // خط ضوئي سماوي خفيف في أسفل الشاشة
-    DrawRect(renderer, 0, SCREEN_HEIGHT - 8, SCREEN_WIDTH, 8, {0, 242, 254, 160}, true);
-
-    // Subtle moving light ribbons keep the selected artwork backdrop alive without video decoding.
-    const Uint32 tick = SDL_GetTicks();
-    for (int i = 0; i < 4; ++i) {
-        const int x = static_cast<int>((tick / 22 + i * 510) % (SCREEN_WIDTH + 300)) - 300;
-        DrawRect(renderer, x, 170 + i * 185, 250, 3, {0, 210, 255, 24}, true);
-        DrawRect(renderer, x + 90, 172 + i * 185, 90, 2, {150, 110, 255, 22}, true);
+    if (target) {
+        SDL_SetTextureAlphaMod(target, static_cast<Uint8>(255.0f * state.blend));
+        SDL_Rect full = {0, 0, SCREEN_WIDTH, SCREEN_HEIGHT};
+        SDL_RenderCopy(renderer, target, nullptr, &full);
+        SDL_SetTextureAlphaMod(target, 255);
     }
+    // Requested cinematic dark overlay: rgba(10, 14, 23, 0.78).
+    DrawRect(renderer, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, {10, 14, 23, 199}, true);
+    DrawRect(renderer, SCREEN_WIDTH - 680, 0, 680, 420, {0, 114, 255, 22}, true);
+    DrawRect(renderer, 0, 0, 620, 380, {139, 92, 246, 20}, true);
+    DrawRect(renderer, 0, SCREEN_HEIGHT - 5, SCREEN_WIDTH, 5, {0, 220, 255, 120}, true);
 }
 
 // رسم الشريط العلوي الزجاجي (Glassmorphism Navbar)
@@ -263,14 +416,13 @@ static void RenderCategoryBar(SDL_Renderer* renderer, const StoreUI& ui, const T
 }
 
 // رسم شبكة الألعاب الاحترافية ببطاقات زجاجية وتوهج نيون
-void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games, Language lang) {
+void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games, Language lang, float dt) {
     // Poster-first horizontal shelves: large artwork, title underneath, two rows per page.
     const int card_w = 330, card_h = 322, gap_x = 18, gap_y = 18, columns = 5, page_size = 10;
     const int start_x = (SCREEN_WIDTH - (columns * card_w + (columns - 1) * gap_x)) / 2;
     const int start_y = 224;
-    static std::map<std::string, SDL_Texture*> cache;
-    static SDL_Renderer* cache_renderer = nullptr;
-    if (cache_renderer != renderer) { for (auto& entry : cache) SDL_DestroyTexture(entry.second); cache.clear(); cache_renderer = renderer; }
+    static std::map<std::string, float> card_scales;
+    PumpAssetUploads(renderer);
     if (games.empty()) {
         DrawRect(renderer,300,330,SCREEN_WIDTH-600,260,{12,20,36,225},true);
         DrawRect(renderer,300,330,SCREEN_WIDTH-600,260,{0,190,255,110},false);
@@ -286,33 +438,32 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
     const int first = (ui.selected_game_idx / page_size) * page_size;
     const int visible = std::min(page_size, static_cast<int>(games.size()) - first);
     const Uint32 tick = SDL_GetTicks();
+    const float frame_dt = std::max(0.0f, std::min(dt, 0.05f));
     for (int slot=0; slot<visible; ++slot) {
         const int index=first+slot;
         const GameItem& game=games[index];
-        const int x=start_x+(slot%columns)*(card_w+gap_x);
+        const int base_x=start_x+(slot%columns)*(card_w+gap_x);
         const int base_y=start_y+(slot/columns)*(card_h+gap_y);
         const bool selected=index==ui.selected_game_idx;
-        const int lift=selected ? 4+static_cast<int>(std::sin(tick*0.004)*2.0) : 0;
-        const int y=base_y-lift;
-        DrawRect(renderer,x+5,y+8,card_w,card_h,{0,0,0,125},true);
-        DrawRect(renderer,x,y,card_w,card_h,selected?SDL_Color{16,30,52,250}:SDL_Color{10,17,31,242},true);
-        DrawRect(renderer,x+1,y+1,card_w-2,card_h-2,{255,255,255,selected?Uint8(62):Uint8(24)},false);
-        const int art_w = cover_size == COVER_SMALL ? 145 : (cover_size == COVER_LARGE ? 178 : 162);
-        const int art_h = cover_size == COVER_SMALL ? 194 : (cover_size == COVER_LARGE ? 238 : 216);
+        float& scale=card_scales[game.id];
+        const float target_scale=selected?1.08f:1.0f;
+        scale += (target_scale-scale) * (1.0f-std::exp(-frame_dt*13.0f));
+        const int card_w_anim=static_cast<int>(card_w*scale), card_h_anim=static_cast<int>(card_h*scale);
+        const int x=base_x-(card_w_anim-card_w)/2;
+        const int y=base_y-(card_h_anim-card_h)/2-(selected?static_cast<int>(3.0f+std::sin(tick*0.003f)*1.5f):0);
+        DrawRect(renderer,x+5,y+8,card_w_anim,card_h_anim,{0,0,0,125},true);
+        DrawRect(renderer,x,y,card_w_anim,card_h_anim,selected?SDL_Color{16,30,52,250}:SDL_Color{10,17,31,242},true);
+        DrawRect(renderer,x+1,y+1,card_w_anim-2,card_h_anim-2,{255,255,255,selected?Uint8(62):Uint8(24)},false);
+        const int art_w = static_cast<int>((cover_size == COVER_SMALL ? 145 : (cover_size == COVER_LARGE ? 178 : 162))*scale);
+        const int art_h = static_cast<int>((cover_size == COVER_SMALL ? 194 : (cover_size == COVER_LARGE ? 238 : 216))*scale);
         const SDL_Rect art={x+(card_w-art_w)/2,y+10,art_w,art_h};
         DrawRect(renderer,art.x-3,art.y-3,art.w+6,art.h+6,{3,7,14,255},true);
-        SDL_Texture* cover=nullptr;
-        auto it=cache.find(game.id);
-        if(it!=cache.end()) cover=it->second;
-        else {
-            const std::string path=std::string("/app0/assets/")+game.id+".bmp";
-            SDL_Surface* surface=SDL_LoadBMP(path.c_str());
-            if(surface){cover=SDL_CreateTextureFromSurface(renderer,surface);SDL_FreeSurface(surface);if(cover)cache[game.id]=cover;}
-        }
+        const std::string cover_path=std::string("/app0/assets/")+game.id+".bmp";
+        SDL_Texture* cover=GetCachedTexture(renderer,cover_path);
         if(cover) DrawCoverFit(renderer,cover,art);
         else {DrawRect(renderer,art.x,art.y,art.w,art.h,{22,35,58,255},true);DrawText(renderer,art.x+12,art.y+84,"HASHWA",2,{110,190,230,255});}
         DrawRect(renderer,art.x,art.y,art.w,art.h,{255,255,255,45},false);
-        const int title_y=y+art_h+20;
+        const int title_y=y+art_h+static_cast<int>(20*scale);
         if(lang==LANG_AR) DrawArabicAsset(renderer,game.id+"_cardtitle",x+12,title_y,card_w-24,34);
         else DrawText(renderer,x+12,title_y+4,game.title_en.substr(0,26),2,{250,252,255,255});
         const bool available=!game.base_pkg.empty() || !game.update_pkg.empty();
@@ -320,38 +471,31 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
                  available?SDL_Color{120,235,190,255}:SDL_Color{155,165,180,255});
         if(selected){
             const Uint8 pulse=static_cast<Uint8>(185+(std::sin(tick*0.006)+1.0)*35.0);
-            DrawNeonGlow(renderer,x,y,card_w,card_h,SDL_Color{theme.primary.r,theme.primary.g,theme.primary.b,pulse},SDL_Color{115,90,245,230});
-            DrawRect(renderer,x+7,y+8,3,card_h-16,{0,220,255,230},true);
+            DrawNeonGlow(renderer,x,y,card_w_anim,card_h_anim,SDL_Color{theme.primary.r,theme.primary.g,theme.primary.b,pulse},SDL_Color{115,90,245,230});
+            DrawRect(renderer,x+7,y+8,3,card_h_anim-16,{0,220,255,230},true);
         }
     }
     const int pages=(static_cast<int>(games.size())+page_size-1)/page_size;
     DrawText(renderer,SCREEN_WIDTH-260,SCREEN_HEIGHT-96,"PAGE "+std::to_string(first/page_size+1)+" / "+std::to_string(pages),2,{150,190,220,255});
 }
 // رسم نافذة التفاصيل السينمائية (Cinematic Modal) عند الضغط على X
-void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const GameItem& game, int selected_option, bool showing_links, int selected_link, const std::vector<PackageLink>& links, Language lang) {
-    // تعتيم الخلفية
-    DrawRect(renderer, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, {3, 5, 12, 220}, true);
-
-    int mx = 220, my = 140, mw = SCREEN_WIDTH - 440, mh = SCREEN_HEIGHT - 280;
+void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const GameItem& game, int selected_option, bool showing_links, int selected_link, const std::vector<PackageLink>& links, Language lang, float dt) {
+    static float modal_alpha=0.0f;
+    const float frame_dt=std::max(0.0f,std::min(dt,0.05f));
+    modal_alpha=std::min(1.0f,modal_alpha+(1.0f-std::exp(-frame_dt*11.0f)));
+    DrawRect(renderer,0,0,SCREEN_WIDTH,SCREEN_HEIGHT,{3,5,12,static_cast<Uint8>(220.0f*modal_alpha)},true);
+    const float modal_scale=0.92f+0.08f*modal_alpha;
+    const int base_mw=SCREEN_WIDTH-440, base_mh=SCREEN_HEIGHT-280;
+    const int mw=static_cast<int>(base_mw*modal_scale), mh=static_cast<int>(base_mh*modal_scale);
+    const int mx=(SCREEN_WIDTH-mw)/2, my=(SCREEN_HEIGHT-mh)/2;
     // جسم النافذة السينمائية
     DrawRect(renderer, mx, my, mw, mh, {9, 13, 26, 245}, true);
     DrawNeonGlow(renderer, mx, my, mw, mh, {0, 242, 254, 255}, {139, 92, 246, 255});
 
     // Large game artwork on the details panel.
     DrawRect(renderer, mx + mw - 380, my + 50, 320, 440, {15, 22, 40, 255}, true);
-    static std::map<std::string, SDL_Texture*> detail_covers;
-    SDL_Texture* detail_cover = nullptr;
-    auto cover_it = detail_covers.find(game.id);
-    if (cover_it != detail_covers.end()) detail_cover = cover_it->second;
-    else {
-        const std::string path = std::string("/app0/assets/") + game.id + ".bmp";
-        SDL_Surface* surface = SDL_LoadBMP(path.c_str());
-        if (surface) {
-            detail_cover = SDL_CreateTextureFromSurface(renderer, surface);
-            SDL_FreeSurface(surface);
-            if (detail_cover) detail_covers[game.id] = detail_cover;
-        }
-    }
+    const std::string detail_path=std::string("/app0/assets/")+game.id+".bmp";
+    SDL_Texture* detail_cover=GetCachedTexture(renderer,detail_path);
     if (detail_cover) {
         SDL_Rect art = {mx + mw - 370, my + 60, 300, 420};
         DrawCoverFit(renderer, detail_cover, art);
@@ -441,12 +585,13 @@ void RenderFooterBar(SDL_Renderer* renderer, Language lang) {
 }
 
 // دالة الرسم الرئيسية التي تُستدعى داخل حلقة main.cpp
-void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games, const std::vector<GameItem>& apps, Language lang, const std::string& download_status, const std::vector<std::string>& downloaded_packages, bool network_online, bool modal_showing_links, int selected_package_idx, const std::vector<PackageLink>& modal_links, bool swap_confirm_buttons, bool sound_enabled) {
+void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& theme, CoverSize cover_size, const std::vector<GameItem>& games, const std::vector<GameItem>& apps, Language lang, const std::string& download_status, const std::vector<std::string>& downloaded_packages, bool network_online, bool modal_showing_links, int selected_package_idx, const std::vector<PackageLink>& modal_links, bool swap_confirm_buttons, bool sound_enabled, float dt) {
     EnableBlending(renderer);
+    PumpAssetUploads(renderer);
     const std::vector<GameItem>& active_items = (ui.current_tab == 1) ? apps : games;
     const GameItem* selected_game = (!active_items.empty() && ui.selected_game_idx >= 0 && ui.selected_game_idx < static_cast<int>(active_items.size()))
         ? &active_items[ui.selected_game_idx] : nullptr;
-    RenderOrbisBackground(renderer, selected_game);
+    RenderOrbisBackground(renderer, selected_game, dt);
     RenderTopBar(renderer, ui, theme, lang);
     DrawRect(renderer, SCREEN_WIDTH-390, 82, 10, 10, network_online ? SDL_Color{16,220,150,255} : SDL_Color{235,95,95,255}, true);
     DrawText(renderer, SCREEN_WIDTH-365, 80, network_online ? "SERVER ONLINE" : "OFFLINE / CACHE", 1,
@@ -455,7 +600,7 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
     if (ui.current_tab == 0 || ui.current_tab == 1) {
         RenderSearchPanel(renderer, ui, lang);
         RenderCategoryBar(renderer, ui, theme, lang);
-        RenderGamesGrid(renderer, ui, theme, cover_size, active_items, lang);
+        RenderGamesGrid(renderer, ui, theme, cover_size, active_items, lang, dt);
     } else if (ui.current_tab == 2) {
         DrawRect(renderer,100,176,SCREEN_WIDTH-200,690,{8,14,27,238},true);
         DrawRect(renderer,100,176,SCREEN_WIDTH-200,690,{0,190,255,90},false);
@@ -556,7 +701,26 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
 
     if (ui.show_game_modal) {
         if (!active_items.empty() && ui.selected_game_idx >= 0 && ui.selected_game_idx < static_cast<int>(active_items.size()))
-            RenderCinematicModal(renderer, theme, active_items[ui.selected_game_idx], ui.modal_option_idx, modal_showing_links, selected_package_idx, modal_links, lang);
+            RenderCinematicModal(renderer, theme, active_items[ui.selected_game_idx], ui.modal_option_idx, modal_showing_links, selected_package_idx, modal_links, lang, dt);
+    }
+
+        static std::string toast_message;
+    static std::string previous_status;
+    static float toast_time=0.0f;
+    if(download_status!=previous_status && download_status!="Ready") {
+        previous_status=download_status;
+        toast_message=download_status;
+        toast_time=2.8f;
+    } else if(download_status==previous_status) {
+        toast_time=std::max(0.0f,toast_time-std::max(0.0f,std::min(dt,0.05f)));
+    }
+    if(toast_time>0.0f && !toast_message.empty()) {
+        const float progress=std::min(1.0f,(2.8f-toast_time)/0.22f);
+        const int offset=static_cast<int>((1.0f-progress)*420.0f);
+        const Uint8 alpha=static_cast<Uint8>(255.0f*std::min(1.0f,toast_time/0.35f));
+        DrawRect(renderer,SCREEN_WIDTH-690+offset,132,570,72,{8,17,32,static_cast<Uint8>(225.0f*alpha/255)},true);
+        DrawRect(renderer,SCREEN_WIDTH-690+offset,132,570,72,{0,220,255,alpha},false);
+        DrawTextFit(renderer,SCREEN_WIDTH-665+offset,158,520,toast_message,2,{245,250,255,alpha});
     }
 
     RenderFooterBar(renderer, lang);
