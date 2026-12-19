@@ -150,3 +150,17 @@ Resume from “Next batch — Batch 2”. Preserve the requirements above and up
 - Static source checks passed for the new shelf renderer, settings focus field, D-pad settings navigation, and English startup override.
 - Build workflow run #228 (ID 50436048419) was queued for the latest commit at checkpoint time. A successful build, artifact validation, and physical PS4 controller/settings test are still required before delivery.
 - Follow-up visual adjustment: constrain long game titles to the available landscape-card text width.
+
+
+## Batch 6 follow-up — settings behavior and package validation (2026-12-19)
+- Connected the cover-size setting to actual rendered artwork dimensions (small, medium, large); previously the value changed in settings but did not affect card art.
+- Added a clear empty-state on the Apps tab. Current server catalog contains 201 games and 0 apps verified for target firmware 13.50; unverified apps remain hidden rather than being presented as compatible.
+- Added a pre-install package sanity check: downloaded file must exist, be at least one PKG header block, and begin with the PS4 PKG magic bytes before the system package service is called. The existing system title-ID parser remains the second validation step.
+- Updated the Downloads page wording to describe the system installer hand-off accurately.
+- Follow-up commits:
+  - Cover size + empty Apps state: d30937c3081ca53e039001e95f1be83c59f74141
+  - PKG header validation: 4ea3404829b3eceec561546ee5707dad4e84667f
+  - Downloads wording: ae6554f234503b08deb742903ee73de0a7384713
+- Catalog integrity spot-check: 201 unique game IDs, no duplicate IDs, target firmware 13.50, no verified apps currently listed.
+- Build workflow runs for the changed commits have been queued/in progress; no final PKG artifact is approved yet. Do not install an older artifact as a substitute.
+- Remaining validation: successful latest Actions build, artifact/PKG identity inspection, then actual PS4 tests for settings focus, D-pad navigation, network download, BGFT install, and visual performance.
