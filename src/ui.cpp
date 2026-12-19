@@ -447,12 +447,19 @@ static void RenderSearchPanel(SDL_Renderer* renderer, const StoreUI& ui, Languag
     if (!ui.search_active) return;
     DrawRect(renderer, 130, 690, SCREEN_WIDTH - 260, 310, {3, 7, 16, 245}, true);
     DrawRect(renderer, 130, 690, SCREEN_WIDTH - 260, 310, {0, 242, 254, 120}, false);
-    static const char* keys[40] = {
+    static const char* keys_en[40] = {
         "0","1","2","3","4","5","6","7","8","9",
         "Q","W","E","R","T","Y","U","I","O","P",
         "A","S","D","F","G","H","J","K","L","SPACE",
         "Z","X","C","V","B","N","M","BACK","CLEAR","DONE"
     };
+    static const char* keys_ar[40] = {
+        "0","1","2","3","4","5","6","7","8","9",
+        "ض","ص","ث","ق","ف","غ","ع","ه","خ","ح",
+        "ج","د","ش","س","ي","ب","ل","ا","ت","ن",
+        "م","ك","ة","و","ز","ظ","ط","حذف","مسح","تم"
+    };
+    const char* const* keys = lang == LANG_AR ? keys_ar : keys_en;
     const int key_w = 145, key_h = 52, gap = 14, start_x = 190, start_y = 720;
     for (int i = 0; i < 40; ++i) {
         const int col = i % 10, row = i / 10;
