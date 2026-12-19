@@ -644,7 +644,7 @@ int main(int argc, char* argv[]) {
                     {ORBIS_PAD_BUTTON_LEFT, SDL_CONTROLLER_BUTTON_DPAD_LEFT},
                     {ORBIS_PAD_BUTTON_RIGHT, SDL_CONTROLLER_BUTTON_DPAD_RIGHT},
                     {ORBIS_PAD_BUTTON_OPTIONS, SDL_CONTROLLER_BUTTON_START},
-                    {ORBIS_PAD_BUTTON_SHARE, SDL_CONTROLLER_BUTTON_BACK}
+                    {ORBIS_PAD_BUTTON_R3, SDL_CONTROLLER_BUTTON_BACK}
                 };
                 for (const auto& mapping : mappings) {
                     const bool pressed = (pad_data.buttons & mapping.mask) != 0;
