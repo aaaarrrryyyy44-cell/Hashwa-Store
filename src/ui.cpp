@@ -539,8 +539,8 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
         const int card_x[2]={170, 170 + (SCREEN_WIDTH-340-card_gap)/2 + card_gap};
         const int card_w=(SCREEN_WIDTH-340-card_gap)/2;
         const std::string values[2]={
-            lang==LANG_AR?(cover_size==COVER_SMALL?"صغير":(cover_size==COVER_LARGE?"كبير":"متوسط")):(cover_size==COVER_SMALL?"SMALL":(cover_size==COVER_LARGE?"LARGE":"MEDIUM")),
-            lang==LANG_AR?theme.name_ar:theme.name_en
+            cover_size==COVER_SMALL?"SMALL":(cover_size==COVER_LARGE?"LARGE":"MEDIUM"),
+            theme.name_en
         };
         const char* labels[2]={"GAME COVER SIZE","ACCENT COLOR THEME"};
         for(int i=0;i<2;++i){
