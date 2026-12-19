@@ -42,7 +42,7 @@ public:
         mkdir("/data/HashwaStore", 0777);
         std::ofstream file(SETTINGS_FILE_PATH);
         if (file.is_open()) {
-            file << 2 << "\n"; // Settings format version.
+            file << 3 << "\n"; // Settings format version.
             file << (int)current_lang << "\n";
             file << theme_index << "\n";
             file << (int)cover_size << "\n";
@@ -57,12 +57,16 @@ public:
             int format_or_legacy_lang = 0;
             int lang_val = (int)LANG_EN, t_idx = 0, c_size = 1;
             file >> format_or_legacy_lang;
-            if (format_or_legacy_lang == 2) {
+            if (format_or_legacy_lang == 3) {
                 file >> lang_val >> t_idx >> c_size;
                 if (lang_val >= (int)LANG_AR && lang_val <= (int)LANG_EN)
                     current_lang = (Language)lang_val;
                 else
-                    current_lang = LANG_EN;
+                    current_lang = LANG_AR;
+            } else if (format_or_legacy_lang == 2) {
+                // Version 2 was written by builds that forcibly saved English at startup.
+                file >> lang_val >> t_idx >> c_size;
+                current_lang = LANG_AR;
             } else {
                 // Migrate the old three-line format. Earlier builds forced English
                 // on every launch, so the legacy language value is not trustworthy.
