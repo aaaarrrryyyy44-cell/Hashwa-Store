@@ -68,7 +68,9 @@ public:
     int selected_game_idx = 0;   // Selected catalogue item
     int selected_setting_idx = 0; // Focused settings row
     bool show_game_modal = false;// نافذة خيارات التحميل (Base / Update / DLC)
-    int modal_option_idx = 0;    // الخيار المحدد داخل نافذة اللعبة
+    int modal_option_idx = 0;    // selected package type
+    bool modal_showing_links = false; // second-level package link list
+    int selected_package_idx = 0; // focused package URL in the list
     std::string search_query;    // نص البحث عن لعبة أو تطبيق أو رقم تعريف
     bool search_active = false;  // لوحة البحث الافتراضية
     bool downloadable_only = false; // Square toggles entries that have at least one package URL
