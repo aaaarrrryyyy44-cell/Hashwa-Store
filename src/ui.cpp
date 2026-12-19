@@ -436,7 +436,7 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
         } else {
             DrawText(renderer, 170, 255, "DOWNLOADED PKG FILES ARE SAVED TO", 4, {255,255,255,255});
             DrawText(renderer, 170, 330, "/DATA/HASHWASTORE/DOWNLOADS", 4, {120,210,245,255});
-            DrawText(renderer, 170, 385, "INSTALL THE PKG WITH GOLDHEN PACKAGE INSTALLER", 2, {190,195,215,255});
+            DrawText(renderer, 170, 385, "VALIDATED PKG FILES ARE HANDED TO THE PS4 SYSTEM INSTALLER", 2, {190,195,215,255});
         }
         if (lang == LANG_AR) {
             const char* status_asset = "ui_status_ready";
