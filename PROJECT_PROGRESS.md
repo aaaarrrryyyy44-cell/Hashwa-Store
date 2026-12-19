@@ -152,6 +152,16 @@ Resume from “Next batch — Batch 2”. Preserve the requirements above and up
 - Follow-up visual adjustment: constrain long game titles to the available landscape-card text width.
 
 
+
+## Catalogue cleanup — keep games with an image or a link (2026-12-19)
+- Removed only game records with no non-empty cover_url, bg_url, base_pkg_url, or update_pkg_url.
+- Preserved all remaining game objects and every field/value on them without edits.
+- Before: 201 games. Kept: 101. Removed: 100.
+- The catalog validator no longer hardcodes the old 201-game count; it now rejects any game lacking both image URLs and package/update links.
+- Removed IDs: HSG003, HSG011, HSG012, HSG013, HSG017, HSG026, HSG030, HSG036, HSG037, HSG038, HSG039, HSG041, HSG043, HSG047, HSG048, HSG049, HSG050, HSG053, HSG054, HSG057, HSG058, HSG061, HSG062, HSG065, HSG066, HSG068, HSG069, HSG072, HSG075, HSG091, HSG092, HSG093, HSG095, HSG099, HSG102, HSG103, HSG104, HSG105, HSG110, HSG112, HSG113, HSG116, HSG118, HSG119, HSG120, HSG124, HSG125, HSG126, HSG129, HSG130, HSG131, HSG133, HSG134, HSG135, HSG137, HSG138, HSG141, HSG146, HSG147, HSG148, HSG150, HSG151, HSG153, HSG154, HSG155, HSG156, HSG157, HSG158, HSG159, HSG160, HSG161, HSG162, HSG163, HSG164, HSG165, HSG167, HSG168, HSG169, HSG172, HSG173, HSG175, HSG177, HSG178, HSG180, HSG181, HSG182, HSG183, HSG184, HSG186, HSG187, HSG191, HSG192, HSG193, HSG194, HSG195, HSG196, HSG197, HSG198, HSG199, HSG200.
+- Static selection integrity checks passed: kept objects match the original objects exactly, and kept + removed equals the original count.
+- The latest GitHub Actions build must still pass before a new PKG is considered ready.
+
 ## Batch 6 follow-up — settings behavior and package validation (2026-12-19)
 - Connected the cover-size setting to actual rendered artwork dimensions (small, medium, large); previously the value changed in settings but did not affect card art.
 - Added a clear empty-state on the Apps tab. Current server catalog contains 201 games and 0 apps verified for target firmware 13.50; unverified apps remain hidden rather than being presented as compatible.
