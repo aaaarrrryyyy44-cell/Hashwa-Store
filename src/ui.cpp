@@ -33,7 +33,7 @@ static void DrawText(SDL_Renderer* renderer,int x,int y,const std::string& value
         int index=-1,advance=8*scale,w=8*scale,h=10*scale;
         if(cp>=32&&cp<=126)index=int(cp)-32;
         else if(cp>=0x0621&&cp<=0x064A){index=95+int(cp-0x0621);advance=13*scale;w=13*scale;h=16*scale;}
-        else if(cp>=0xFE70&&cp<=0xFEFF){index=95+42+int(cp-0xFE70);advance=13*scale;w=13*scale;h=16*scale;}
+        else if(cp>=0x064B&&cp<=0x065F){index=95+42+int(cp-0x064B);advance=0;w=9*scale;h=8*scale;cursor-=5*scale;}\n        else if(cp>=0xFE70&&cp<=0xFEFF){index=95+42+21+int(cp-0xFE70);advance=13*scale;w=13*scale;h=16*scale;}
         else {cursor+=8*scale;continue;}
         SDL_Rect src={(index%16)*24,(index/16)*32,24,32};
         SDL_Rect dst={cursor,y,w,h};SDL_RenderCopy(renderer,atlas,&src,&dst);cursor+=advance;
