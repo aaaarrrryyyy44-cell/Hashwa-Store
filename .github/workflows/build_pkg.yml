@@ -17,6 +17,9 @@ jobs:
         run: |
           sudo apt-get update -y
           sudo apt-get install -y clang lld unzip curl python3 git dotnet-sdk-8.0 imagemagick fonts-noto-core python3-venv
+          # Compile and execute the pure-C++ UTF-8 Arabic shaping regression tests on the host.
+          g++ -std=c++17 -Wall -Wextra -Werror tests/arabic_shaper_test.cpp -o /tmp/arabic_shaper_test
+          /tmp/arabic_shaper_test
           mkdir -p /opt/oo /tmp/pkg build/sce_sys build/sce_module build/assets
           cp server/games.json build/games.json
 
