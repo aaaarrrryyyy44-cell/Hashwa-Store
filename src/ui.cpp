@@ -10,6 +10,38 @@
 
 // Tiny built-in 5x7 font keeps the UI readable without adding an external SDL_ttf dependency.
 static void DrawText(SDL_Renderer* renderer, int x, int y, const std::string& value, int scale, SDL_Color color) {
+    // A single cached glyph atlas replaces hundreds of tiny SDL rectangle calls per frame.
+    static SDL_Texture* atlas = nullptr;
+    static SDL_Renderer* atlas_renderer = nullptr;
+    if (atlas_renderer != renderer) {
+        if (atlas) SDL_DestroyTexture(atlas);
+        atlas = nullptr;
+        atlas_renderer = renderer;
+    }
+    if (!atlas) {
+        SDL_Surface* surface = SDL_LoadBMP("/app0/assets/font_atlas.bmp");
+        if (surface) {
+            atlas = SDL_CreateTextureFromSurface(renderer, surface);
+            SDL_FreeSurface(surface);
+            if (atlas) SDL_SetTextureBlendMode(atlas, SDL_BLENDMODE_BLEND);
+        }
+    }
+    if (atlas) {
+        SDL_SetTextureColorMod(atlas, color.r, color.g, color.b);
+        SDL_SetTextureAlphaMod(atlas, color.a);
+        int cursor = x;
+        for (unsigned char ch : value) {
+            if (ch < 32 || ch > 126) { cursor += 6 * scale; continue; }
+            const int index = static_cast<int>(ch) - 32;
+            SDL_Rect source = {(index % 16) * 24, (index / 16) * 32, 24, 32};
+            SDL_Rect target = {cursor, y, 6 * scale, 8 * scale};
+            SDL_RenderCopy(renderer, atlas, &source, &target);
+            cursor += 6 * scale;
+        }
+        return;
+    }
+
+    // Safe fallback if the generated atlas is missing from an older package.
     static const std::map<char, std::array<const char*,7>> font = {
         {'A',{"01110","10001","10001","11111","10001","10001","10001"}},
         {'B',{"11110","10001","10001","11110","10001","10001","11110"}},
