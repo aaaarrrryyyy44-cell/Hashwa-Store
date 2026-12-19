@@ -73,13 +73,20 @@ static std::string LowerAscii(std::string value) {
     return value;
 }
 
-static std::vector<GameItem> FilterCatalog(const std::vector<GameItem>& source, const std::string& query) {
-    if (query.empty()) return source;
+static std::vector<GameItem> FilterCatalog(const std::vector<GameItem>& source,
+                                               const std::string& query,
+                                               bool downloadable_only) {
     const std::string needle = LowerAscii(query);
     std::vector<GameItem> filtered;
     for (const auto& item : source) {
-        const std::string haystack = LowerAscii(item.id + " " + item.title_en + " " + item.title_ar + " " + item.category);
-        if (haystack.find(needle) != std::string::npos) filtered.push_back(item);
+        bool has_package = !item.base_pkg.empty() || !item.update_pkg.empty();
+        for (const auto& dlc : item.dlcs) has_package = has_package || !dlc.url.empty();
+        if (downloadable_only && !has_package) continue;
+        if (!needle.empty()) {
+            const std::string haystack = LowerAscii(item.id + " " + item.title_en + " " + item.title_ar + " " + item.category);
+            if (haystack.find(needle) == std::string::npos) continue;
+        }
+        filtered.push_back(item);
     }
     return filtered;
 }
@@ -590,8 +597,9 @@ int main(int argc, char* argv[]) {
 
     StoreUI ui;
     std::string cached_search_query;
-    std::vector<GameItem> filtered_games = games;
-    std::vector<GameItem> filtered_apps = apps;
+    bool cached_downloadable_only = ui.downloadable_only;
+    std::vector<GameItem> filtered_games = FilterCatalog(games, ui.search_query, ui.downloadable_only);
+    std::vector<GameItem> filtered_apps = FilterCatalog(apps, ui.search_query, ui.downloadable_only);
     bool running = true;
     SDL_Event event;
 
@@ -652,10 +660,11 @@ int main(int argc, char* argv[]) {
                 previous_pad_buttons = pad_data.buttons;
             }
         }
-        if (cached_search_query != ui.search_query) {
-            filtered_games = FilterCatalog(games, ui.search_query);
-            filtered_apps = FilterCatalog(apps, ui.search_query);
+        if (cached_search_query != ui.search_query || cached_downloadable_only != ui.downloadable_only) {
+            filtered_games = FilterCatalog(games, ui.search_query, ui.downloadable_only);
+            filtered_apps = FilterCatalog(apps, ui.search_query, ui.downloadable_only);
             cached_search_query = ui.search_query;
+            cached_downloadable_only = ui.downloadable_only;
             ui.selected_game_idx = 0;
         }
         StoreStrings strings = GetStrings(settings.current_lang);
@@ -710,34 +719,36 @@ int main(int argc, char* argv[]) {
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
                         if (ui.show_game_modal) ui.modal_option_idx = (ui.modal_option_idx + 1) % ModalOptionCount(active_items, ui.selected_game_idx);
-                        else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0) ui.selected_game_idx = (ui.selected_game_idx + 1) % game_count;
+                        else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0 && (ui.selected_game_idx % 5) < 4 && ui.selected_game_idx + 1 < game_count) ++ui.selected_game_idx;
                         else if (ui.current_tab == 3) { if (ui.selected_setting_idx == 0) settings.cover_size = (settings.cover_size == COVER_LARGE) ? COVER_SMALL : static_cast<CoverSize>(static_cast<int>(settings.cover_size) + 1); else settings.theme_index = (settings.theme_index + 1) % static_cast<int>(settings.themes.size()); settings.Save(); }
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_DOWN:
-                        if (!ui.show_game_modal && (ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0)
-                            ui.selected_game_idx = (ui.selected_game_idx + 5) % game_count;
-                        else if (!ui.show_game_modal && ui.current_tab == 3) ui.selected_setting_idx = (ui.selected_setting_idx + 1) % 2;
+                        if (!ui.show_game_modal && (ui.current_tab == 0 || ui.current_tab == 1) && game_count > 5 && ui.selected_game_idx + 5 < game_count)
+                            ui.selected_game_idx += 5;
+                        else if (!ui.show_game_modal && ui.current_tab == 3) ui.selected_setting_idx = std::min(1, ui.selected_setting_idx + 1);
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_UP:
-                        if (!ui.show_game_modal && (ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0)
-                            ui.selected_game_idx = (ui.selected_game_idx + game_count - (5 % game_count)) % game_count;
-                        else if (!ui.show_game_modal && ui.current_tab == 3) ui.selected_setting_idx = (ui.selected_setting_idx + 1) % 2;
+                        if (!ui.show_game_modal && (ui.current_tab == 0 || ui.current_tab == 1) && ui.selected_game_idx >= 5)
+                            ui.selected_game_idx -= 5;
+                        else if (!ui.show_game_modal && ui.current_tab == 3) ui.selected_setting_idx = std::max(0, ui.selected_setting_idx - 1);
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
                         if (ui.show_game_modal) {
                             const int option_count = ModalOptionCount(active_items, ui.selected_game_idx);
                             ui.modal_option_idx = (ui.modal_option_idx + option_count - 1) % option_count;
-                        } else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0) ui.selected_game_idx = (ui.selected_game_idx + game_count - 1) % game_count;
+                        } else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0 && (ui.selected_game_idx % 5) > 0) --ui.selected_game_idx;
                         else if (ui.current_tab == 3) { if (ui.selected_setting_idx == 0) settings.cover_size = (settings.cover_size == COVER_SMALL) ? COVER_LARGE : static_cast<CoverSize>(static_cast<int>(settings.cover_size) - 1); else settings.theme_index = (settings.theme_index + static_cast<int>(settings.themes.size()) - 1) % static_cast<int>(settings.themes.size()); settings.Save(); }
                         break;
                     case SDL_CONTROLLER_BUTTON_START:
-                        if (ui.current_tab == 0 || ui.current_tab == 1) {
-                            ui.search_active = true;
-                            ui.search_key_idx = 0;
-                        }
+                        ui.current_tab = 2;
+                        ui.show_game_modal = false;
                         break;
                     case SDL_CONTROLLER_BUTTON_X:
-                        // Settings are adjusted explicitly with D-pad left/right.
+                        // Square: restrict the catalogue to entries with a real package URL.
+                        if (!ui.show_game_modal && (ui.current_tab == 0 || ui.current_tab == 1)) {
+                            ui.downloadable_only = !ui.downloadable_only;
+                            ui.selected_game_idx = 0;
+                        }
                         break;
                     case SDL_CONTROLLER_BUTTON_A:
                         if (ui.show_game_modal && game_count > 0 && ui.selected_game_idx < game_count) {
@@ -771,7 +782,11 @@ int main(int argc, char* argv[]) {
                         }
                         break;
                     case SDL_CONTROLLER_BUTTON_Y:
-                        // Arabic UI is deferred for this English-first release.
+                        // Triangle opens the on-screen keyboard search.
+                        if (ui.current_tab == 0 || ui.current_tab == 1) {
+                            ui.search_active = true;
+                            ui.search_key_idx = 0;
+                        }
                         break;
                     case SDL_CONTROLLER_BUTTON_B:
                         if (ui.show_game_modal) ui.show_game_modal = false;

@@ -62,6 +62,7 @@ public:
     int modal_option_idx = 0;    // الخيار المحدد داخل نافذة اللعبة
     std::string search_query;    // نص البحث عن لعبة أو تطبيق أو رقم تعريف
     bool search_active = false;  // لوحة البحث الافتراضية
+    bool downloadable_only = false; // Square toggles entries that have at least one package URL
     int search_key_idx = 0;      // موضع الاختيار في لوحة البحث
 
     void RenderHeader(SDL_Renderer* renderer, const StoreStrings& str, const ThemeColor& theme, Language lang, bool update_available);

@@ -174,3 +174,15 @@ Resume from “Next batch — Batch 2”. Preserve the requirements above and up
 - Catalog integrity spot-check: 201 unique game IDs, no duplicate IDs, target firmware 13.50, no verified apps currently listed.
 - Build workflow runs for the changed commits have been queued/in progress; no final PKG artifact is approved yet. Do not install an older artifact as a substitute.
 - Remaining validation: successful latest Actions build, artifact/PKG identity inspection, then actual PS4 tests for settings focus, D-pad navigation, network download, BGFT install, and visual performance.
+
+
+## Batch 8 — controller-first UI polish (2026-12-19)
+- Created the isolated branch `feature/controller-ui-polish` from the latest catalogue-cleanup commit.
+- Added the requested `ABDALMJEED ABUKLIFAH` identity to the home header.
+- Reworked the two existing settings into a horizontal two-card layout. The cover-size setting remains connected to actual cover dimensions; the accent theme now also colors the active navigation and catalogue focus.
+- Controller mapping: Triangle opens search, Square toggles the package-URL-only catalogue filter, Options opens Downloads, Cross opens a selected cover/details and activates the selected package action, Circle backs out, and L1/R1 switch tabs.
+- Corrected catalogue D-pad movement to stay within the five-column grid and prevented vertical movement beyond available rows.
+- Kept app visibility restricted to entries with explicit target-firmware verification. The current catalog has no apps verified for firmware 13.50; game artwork alone is not treated as a download or compatibility guarantee.
+- Static source review completed. GitHub Actions run #239 (ID 50438243558, source commit 46b43b4e018a7b018ede6fffdd9fe4213c647a36) completed successfully: EBOOT compile, PKG creation, and artifact upload all passed.
+- Artifact: `Hashwa-Store-PKG`, ID `17289167363`, 189,870,207 bytes, SHA-256 `4fb0783f43aa123fef9428ca47c2d9371936f6d3c20a88afb1b17ffc14c85ec0`.
+- Hardware validation is still pending: actual DualShock 4 button behavior, visual fit on the PS4 display, search usability, and package download/install must be tested on the console. A successful CI build does not prove these runtime behaviors.

@@ -185,25 +185,28 @@ void RenderTopBar(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& t
     // خط نيون فاصل أسفل الشريط العلوي
     DrawRect(renderer, 0, 113, SCREEN_WIDTH, 3, {0, 242, 254, 190}, true);
 
-    // شعار مكتبة حشوه (مربع متدرج أزرق/بنفسجي في اليمين)
+    // Personal store identity, kept clear of the navigation row.
+    DrawText(renderer, 120, 10, "ABDALMJEED ABUKLIFAH", 2, {210,225,245,255});
+
+    // Store mark.
     DrawRect(renderer, SCREEN_WIDTH - 130, 28, 60, 60, {0, 114, 255, 255}, true);
     DrawRect(renderer, SCREEN_WIDTH - 118, 40, 36, 36, {139, 92, 246, 220}, true);
 
-    // التبويبات الرئيسية (الألعاب، التنزيلات، الإعدادات)
+    // Main navigation.
     int start_x = 120;
     int tab_w = 210;
-    int tab_h = 54;
+    int tab_h = 50;
     int gap = 18;
 
-    SDL_Color cyan = {0, 242, 254, 255};
+    SDL_Color cyan = theme.primary;
     SDL_Color purple = {139, 92, 246, 255};
 
     for (int i = 0; i < 4; i++) {
         int x = start_x + i * (tab_w + gap);
-        int y = 31;
+        int y = 42;
         bool is_active = (ui.current_tab == i);
 
-        SDL_Color bg = is_active ? SDL_Color{0, 114, 255, 220} : SDL_Color{255, 255, 255, 16};
+        SDL_Color bg = is_active ? SDL_Color{theme.primary.r, theme.primary.g, theme.primary.b, 220} : SDL_Color{255, 255, 255, 16};
         DrawRect(renderer, x, y, tab_w, tab_h, bg, true);
         const char* labels[4] = {"GAMES", "APPS", "DOWNLOADS", "SETTINGS"};
         const char* arabic_assets[4] = {"ui_tab_games", "ui_tab_apps", "ui_tab_downloads", "ui_tab_settings"};
@@ -228,7 +231,9 @@ static void RenderSearchPanel(SDL_Renderer* renderer, const StoreUI& ui, Languag
         DrawArabicAsset(renderer, "ui_search_hint", x + 540, y + 4, 420, 40);
     } else {
         DrawText(renderer, x + 18, y + 17, "SEARCH / TITLE / APP / ID:", 2, {125,210,245,255});
-        DrawText(renderer, x + 590, y + 15, ui.search_query.empty() ? "PRESS OPTIONS TO SEARCH" : ui.search_query, 2, {255,255,255,255});
+        DrawText(renderer, x + 590, y + 15, ui.search_query.empty() ? "TRIANGLE: SEARCH" : ui.search_query, 2, {255,255,255,255});
+        DrawText(renderer, x + 1320, y + 17, ui.downloadable_only ? "SQUARE: PKG ONLY" : "SQUARE: ALL TITLES", 1,
+                 ui.downloadable_only ? SDL_Color{100,235,185,255} : SDL_Color{145,175,205,255});
     }
     if (lang == LANG_AR && !ui.search_query.empty())
         DrawText(renderer, x + 1010, y + 15, ui.search_query, 2, {255,255,255,255});
@@ -323,7 +328,7 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
         DrawText(renderer,x+16,y+274,"CROSS  VIEW DETAILS",1,{135,175,210,255});
         if(selected){
             const Uint8 pulse=static_cast<Uint8>(185+(std::sin(tick*0.006)+1.0)*35.0);
-            DrawNeonGlow(renderer,x,y,card_w,card_h,SDL_Color{0,205,255,pulse},SDL_Color{115,90,245,230});
+            DrawNeonGlow(renderer,x,y,card_w,card_h,SDL_Color{theme.primary.r,theme.primary.g,theme.primary.b,pulse},SDL_Color{115,90,245,230});
             DrawRect(renderer,x+7,y+8,3,card_h-16,{0,220,255,230},true);
         }
     }
@@ -408,9 +413,11 @@ void RenderFooterBar(SDL_Renderer* renderer, Language lang) {
         DrawArabicAsset(renderer, "ui_footer_back", 430, SCREEN_HEIGHT - 60, 280, 54);
         DrawArabicAsset(renderer, "ui_footer_tabs", 760, SCREEN_HEIGHT - 60, 420, 54);
     } else {
-        DrawText(renderer, 100, SCREEN_HEIGHT - 44, "X SELECT", 2, {210,220,235,255});
-        DrawText(renderer, 430, SCREEN_HEIGHT - 44, "O BACK", 2, {210,220,235,255});
-        DrawText(renderer, 760, SCREEN_HEIGHT - 44, "L1 / R1 TABS", 2, {210,220,235,255});
+        DrawText(renderer, 80, SCREEN_HEIGHT - 44, "CROSS: OPEN / SELECT", 2, {210,220,235,255});
+        DrawText(renderer, 430, SCREEN_HEIGHT - 44, "CIRCLE: BACK", 2, {210,220,235,255});
+        DrawText(renderer, 720, SCREEN_HEIGHT - 44, "TRIANGLE: SEARCH", 2, {210,220,235,255});
+        DrawText(renderer, 1040, SCREEN_HEIGHT - 44, "SQUARE: PKG FILTER", 2, {210,220,235,255});
+        DrawText(renderer, 1430, SCREEN_HEIGHT - 44, "L1 / R1: TABS", 2, {210,220,235,255});
     }
 }
 
@@ -471,8 +478,10 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
         DrawRect(renderer,120,178,SCREEN_WIDTH-240,650,{0,190,255,95},false);
         DrawText(renderer,170,220,"SYSTEM SETTINGS",4,{250,252,255,255});
         DrawText(renderer,170,282,"Use the D-pad to select and adjust each option.",2,{145,185,220,255});
-        const int row_x=170,row_w=SCREEN_WIDTH-340,row_h=112;
-        const int row_y[2]={365,510};
+        // Horizontal settings cards: both configurable options stay on one row.
+        const int card_y=390, card_h=230, card_gap=28;
+        const int card_x[2]={170, 170 + (SCREEN_WIDTH-340-card_gap)/2 + card_gap};
+        const int card_w=(SCREEN_WIDTH-340-card_gap)/2;
         const std::string values[2]={
             cover_size==COVER_SMALL?"SMALL":(cover_size==COVER_LARGE?"LARGE":"MEDIUM"),
             theme.name_en
@@ -480,15 +489,15 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
         const char* labels[2]={"GAME COVER SIZE","ACCENT COLOR THEME"};
         for(int i=0;i<2;++i){
             const bool active=ui.selected_setting_idx==i;
-            DrawRect(renderer,row_x,row_y[i],row_w,row_h,active?SDL_Color{18,55,88,245}:SDL_Color{255,255,255,12},true);
-            DrawRect(renderer,row_x,row_y[i],row_w,row_h,active?SDL_Color{0,205,255,220}:SDL_Color{255,255,255,38},false);
-            DrawText(renderer,row_x+28,row_y[i]+22,labels[i],3,{235,242,252,255});
-            DrawText(renderer,row_x+28,row_y[i]+70,"LEFT / RIGHT TO CHANGE",1,{135,185,220,255});
-            DrawText(renderer,row_x+row_w-360,row_y[i]+40,"< "+values[i]+" >",3,active?SDL_Color{90,225,255,255}:SDL_Color{220,230,245,255});
-            if(active) DrawNeonGlow(renderer,row_x,row_y[i],row_w,row_h,SDL_Color{0,205,255,220},SDL_Color{120,90,245,180});
+            DrawRect(renderer,card_x[i],card_y,card_w,card_h,active?SDL_Color{18,55,88,245}:SDL_Color{255,255,255,12},true);
+            DrawRect(renderer,card_x[i],card_y,card_w,card_h,active?SDL_Color{theme.primary.r,theme.primary.g,theme.primary.b,220}:SDL_Color{255,255,255,38},false);
+            DrawText(renderer,card_x[i]+30,card_y+34,labels[i],3,{235,242,252,255});
+            DrawText(renderer,card_x[i]+30,card_y+88,"LEFT / RIGHT TO CHANGE",2,{135,185,220,255});
+            DrawText(renderer,card_x[i]+30,card_y+150,"< "+values[i]+" >",4,active?SDL_Color{90,225,255,255}:SDL_Color{220,230,245,255});
+            if(active) DrawNeonGlow(renderer,card_x[i],card_y,card_w,card_h,SDL_Color{0,205,255,220},SDL_Color{120,90,245,180});
         }
-        DrawText(renderer,170,700,"UP / DOWN: SELECT OPTION     LEFT / RIGHT: CHANGE VALUE",2,{160,195,225,255});
-        DrawText(renderer,170,748,"L1 / R1: SWITCH PAGE     SETTINGS ARE SAVED AUTOMATICALLY",2,{160,195,225,255});
+        DrawText(renderer,170,680,"UP / DOWN: FOCUS CARD     LEFT / RIGHT: CHANGE VALUE",2,{160,195,225,255});
+        DrawText(renderer,170,730,"L1 / R1: SWITCH PAGE     SETTINGS ARE SAVED AUTOMATICALLY",2,{160,195,225,255});
     }
 
     if (ui.show_game_modal) {

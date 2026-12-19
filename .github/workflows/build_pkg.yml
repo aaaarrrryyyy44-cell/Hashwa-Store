@@ -1,7 +1,8 @@
+# Package build also validates the controller and catalogue UI feature branch.
 name: Build PS4 PKG
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "feature/controller-ui-polish" ]
   workflow_dispatch:
 jobs:
   build:
