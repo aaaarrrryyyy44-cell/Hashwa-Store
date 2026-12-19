@@ -200,16 +200,23 @@ static void DrawText(SDL_Renderer* renderer,int x,int y,const std::string& value
     const std::string display=ContainsArabic(value)?ShapeArabicText(value):value;
     const std::vector<uint32_t> cps=hashwa_arabic::decode(display);
     SDL_SetTextureColorMod(g_font_atlas,color.r,color.g,color.b);SDL_SetTextureAlphaMod(g_font_atlas,color.a);
-    int cursor=x;
+    int cursor=x, cursor_y=y;
     for(uint32_t cp:cps){
+        if (cp=='\\n') { cursor=x; cursor_y += 20*scale; continue; }
+        if (cp=='\\r') continue;
+        if (cp=='\\t') { cursor += 4*8*scale; continue; }
         int index=-1,advance=8*scale,w=8*scale,h=10*scale;
         if(cp>=32&&cp<=126)index=int(cp)-32;
         else if(cp>=0x0621&&cp<=0x064A){index=95+int(cp-0x0621);advance=13*scale;w=13*scale;h=16*scale;}
-        else if(cp>=0x064B&&cp<=0x065F){index=95+42+int(cp-0x064B);advance=0;w=9*scale;h=8*scale;cursor-=5*scale;}
+        else if(cp>=0x064B&&cp<=0x065F){index=95+42+int(cp-0x064B);advance=0;w=9*scale;h=8*scale;}
         else if(cp>=0xFE70&&cp<=0xFEFF){index=95+42+21+int(cp-0xFE70);advance=13*scale;w=13*scale;h=16*scale;}
         else {cursor+=8*scale;continue;}
-        SDL_Rect src={(index%16)*24,(index/16)*32,24,32};
-        SDL_Rect dst={cursor,y,w,h};SDL_RenderCopy(renderer,g_font_atlas,&src,&dst);cursor+=advance;
+        if(index>=0){
+            SDL_Rect src={(index%16)*24,(index/16)*32,24,32};
+            SDL_Rect dst={cursor,cursor_y,w,h};
+            SDL_RenderCopy(renderer,g_font_atlas,&src,&dst);
+        }
+        cursor+=advance;
     }
 }
 // Draw single-line labels at the largest scale that fits the available pixel width.
@@ -218,12 +225,29 @@ static void DrawTextFit(SDL_Renderer* renderer, int x, int y, int max_width,
     if (max_width <= 0 || value.empty()) return;
     int scale = std::max(1, max_scale);
     const std::vector<uint32_t> decoded = hashwa_arabic::decode(value);
-    while (scale > 1 && static_cast<int>(decoded.size()) * 13 * scale > max_width) --scale;
-    const int max_chars = std::max(1, max_width / (13 * scale));
-    std::vector<uint32_t> visible = decoded;
-    if (static_cast<int>(visible.size()) > max_chars) {
-        visible.resize(static_cast<size_t>(max_chars > 3 ? max_chars - 3 : max_chars));
-        if (max_chars > 3) { visible.push_back('.'); visible.push_back('.'); visible.push_back('.'); }
+    const auto measured_width = [](const std::vector<uint32_t>& cps) {
+        int width = 0;
+        for (uint32_t cp : cps) {
+            if (cp == '\\n' || cp == '\\r') break;
+            if ((cp >= 0x064B && cp <= 0x065F) || cp == 0x640) continue;
+            width += (cp >= 0x0621 && cp <= 0x064A) ||
+                     (cp >= 0xFE70 && cp <= 0xFEFF) ? 13 : 8;
+        }
+        return width;
+    };
+    while (scale > 1 && measured_width(decoded) * scale > max_width) --scale;
+    std::vector<uint32_t> visible;
+    visible.reserve(decoded.size());
+    for (uint32_t cp : decoded) {
+        if (cp == '\\n' || cp == '\\r') break;
+        visible.push_back(cp);
+    }
+    if (measured_width(visible) * scale > max_width) {
+        while (!visible.empty() && measured_width(visible) * scale > max_width - 24*scale)
+            visible.pop_back();
+        visible.push_back('.');
+        visible.push_back('.');
+        visible.push_back('.');
     }
     DrawText(renderer, x, y, hashwa_arabic::encode(visible), scale, color);
 }
