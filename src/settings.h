@@ -13,7 +13,7 @@
 
 class StoreSettings {
 public:
-    Language current_lang = LANG_EN;        // English is the default language.
+    Language current_lang = LANG_AR;        // Arabic is the first-run default.
     int theme_index = 0;                    // اللون الافتراضي: أزرق بلاي ستيشن
     CoverSize cover_size = COVER_MEDIUM;    // الحجم الافتراضي للأغلفة: متوسط
     std::vector<ThemeColor> themes;
@@ -42,6 +42,7 @@ public:
         mkdir("/data/HashwaStore", 0777);
         std::ofstream file(SETTINGS_FILE_PATH);
         if (file.is_open()) {
+            file << 2 << "\n"; // Settings format version.
             file << (int)current_lang << "\n";
             file << theme_index << "\n";
             file << (int)cover_size << "\n";
@@ -53,10 +54,21 @@ public:
     void Load() {
         std::ifstream file(SETTINGS_FILE_PATH);
         if (file.is_open()) {
-            int lang_val = 0, t_idx = 0, c_size = 1;
-            file >> lang_val >> t_idx >> c_size;
-            // Ignore legacy saved Arabic preference: English is the product default.
-            current_lang = LANG_EN;
+            int format_or_legacy_lang = 0;
+            int lang_val = (int)LANG_AR, t_idx = 0, c_size = 1;
+            file >> format_or_legacy_lang;
+            if (format_or_legacy_lang == 2) {
+                file >> lang_val >> t_idx >> c_size;
+                if (lang_val >= (int)LANG_AR && lang_val <= (int)LANG_EN)
+                    current_lang = (Language)lang_val;
+                else
+                    current_lang = LANG_AR;
+            } else {
+                // Migrate the old three-line format. Earlier builds forced English
+                // on every launch, so the legacy language value is not trustworthy.
+                file >> t_idx >> c_size;
+                current_lang = LANG_AR;
+            }
             if (t_idx >= 0 && t_idx < (int)themes.size()) theme_index = t_idx;
             if (c_size >= 0 && c_size <= 2) cover_size = (CoverSize)c_size;
             file.close();
