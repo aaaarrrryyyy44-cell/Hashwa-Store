@@ -739,11 +739,8 @@ int main(int argc, char* argv[]) {
     // 2. تحميل إعدادات المستخدم المحفوظة (اللغة، اللون، حجم الأغلفة)
     StoreSettings settings;
     settings.Load();
-    // Arabic is intentionally disabled in this release until font shaping and RTL
-    // navigation are verified on the target console. Preserve theme/cover settings.
-    settings.current_lang = LANG_EN;
+    // English remains the first-run default; preserve the user's saved language.
     g_ui_sound_enabled = settings.sound_enabled;
-    settings.Save();
 
     StoreUI ui;
     std::string cached_search_query;
@@ -893,7 +890,8 @@ int main(int argc, char* argv[]) {
                             if (ui.selected_setting_idx == 0) settings.cover_size = (settings.cover_size == COVER_LARGE) ? COVER_SMALL : static_cast<CoverSize>(static_cast<int>(settings.cover_size) + 1);
                             else if (ui.selected_setting_idx == 1) settings.theme_index = (settings.theme_index + 1) % static_cast<int>(settings.themes.size());
                             else if (ui.selected_setting_idx == 2) settings.swap_confirm_buttons = !settings.swap_confirm_buttons;
-                            else settings.sound_enabled = !settings.sound_enabled;
+                            else if (ui.selected_setting_idx == 3) settings.sound_enabled = !settings.sound_enabled;
+                            else settings.current_lang = settings.current_lang == LANG_EN ? LANG_AR : LANG_EN;
                             g_ui_sound_enabled = settings.sound_enabled; settings.Save();
                         }
                         break;
@@ -905,7 +903,7 @@ int main(int argc, char* argv[]) {
                             } else ui.modal_option_idx = std::min(ModalOptionCount(active_items, ui.selected_game_idx) - 1, ui.modal_option_idx + 1);
                         } else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 5 && ui.selected_game_idx + 5 < game_count)
                             ui.selected_game_idx += 5;
-                        else if (ui.current_tab == 3) ui.selected_setting_idx = std::min(3, ui.selected_setting_idx + 1);
+                        else if (ui.current_tab == 3) ui.selected_setting_idx = std::min(4, ui.selected_setting_idx + 1);
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_UP:
                         if (ui.show_game_modal) {
@@ -924,7 +922,8 @@ int main(int argc, char* argv[]) {
                             if (ui.selected_setting_idx == 0) settings.cover_size = (settings.cover_size == COVER_SMALL) ? COVER_LARGE : static_cast<CoverSize>(static_cast<int>(settings.cover_size) - 1);
                             else if (ui.selected_setting_idx == 1) settings.theme_index = (settings.theme_index + static_cast<int>(settings.themes.size()) - 1) % static_cast<int>(settings.themes.size());
                             else if (ui.selected_setting_idx == 2) settings.swap_confirm_buttons = !settings.swap_confirm_buttons;
-                            else settings.sound_enabled = !settings.sound_enabled;
+                            else if (ui.selected_setting_idx == 3) settings.sound_enabled = !settings.sound_enabled;
+                            else settings.current_lang = settings.current_lang == LANG_EN ? LANG_AR : LANG_EN;
                             g_ui_sound_enabled = settings.sound_enabled; settings.Save();
                         }
                         break;
