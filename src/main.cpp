@@ -208,6 +208,20 @@ bool DownloadPkgFile(const std::string& url, const std::string& output_path, con
 
 // تثبيت PKG عبر خدمة النظام BGFT مثل مثبت GoldHEN؛ لا يحذف أي تطبيق موجود.
 bool InstallPkgOnPS4(const std::string& pkg_path, const std::string& display_name, std::string& error) {
+    // Reject truncated downloads and non-PKG files before asking system services to parse them.
+    struct stat pkg_info = {};
+    if (stat(pkg_path.c_str(), &pkg_info) != 0 || pkg_info.st_size < 0x1000) {
+        error = "PKG file is missing or too small";
+        return false;
+    }
+    std::ifstream pkg_header(pkg_path.c_str(), std::ios::binary);
+    unsigned char magic[4] = {};
+    pkg_header.read(reinterpret_cast<char*>(magic), sizeof(magic));
+    if (pkg_header.gcount() != 4 || magic[0] != 0x7f || magic[1] != 0x43 ||
+        magic[2] != 0x4e || magic[3] != 0x54) {
+        error = "Downloaded file does not have a valid PS4 PKG header";
+        return false;
+    }
     static bool modules_ready = false;
     static bool appinst_ready = false;
     static bool bgft_ready = false;
