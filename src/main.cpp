@@ -119,7 +119,7 @@ static std::string SearchKeyValue(int index, Language language) {
         "Z","X","C","V","B","N","M"};
     static const char* arabic[] = {"0","1","2","3","4","5","6","7","8","9",
         "ض","ص","ث","ق","ف","غ","ع","ه","خ","ح","ج","د","ش","س","ي","ب","ل","ا","ت","ن",
-        "م","ك","ة","و","ز","ظ","ط"};
+        "م","ك","ة","و","ز","ظ"," "};
     if (index < 0 || index >= 37) return std::string();
     return language == LANG_AR ? arabic[index] : english[index];
 }
