@@ -15,7 +15,9 @@ class StoreSettings {
 public:
     Language current_lang = LANG_EN;        // English-only release until Arabic shaping and RTL are validated.
     int theme_index = 0;                    // اللون الافتراضي: أزرق بلاي ستيشن
-    CoverSize cover_size = COVER_MEDIUM;    // الحجم الافتراضي للأغلفة: متوسط
+    CoverSize cover_size = COVER_MEDIUM;    // Default cover size.
+    bool swap_confirm_buttons = false;      // false: Cross confirms; true: Circle confirms.
+    bool sound_enabled = true;
     std::vector<ThemeColor> themes;
 
     StoreSettings() {
@@ -42,10 +44,12 @@ public:
         mkdir("/data/HashwaStore", 0777);
         std::ofstream file(SETTINGS_FILE_PATH);
         if (file.is_open()) {
-            file << 3 << "\n"; // Settings format version.
+            file << 4 << "\n"; // Settings format version.
             file << (int)current_lang << "\n";
             file << theme_index << "\n";
             file << (int)cover_size << "\n";
+            file << (swap_confirm_buttons ? 1 : 0) << "\n";
+            file << (sound_enabled ? 1 : 0) << "\n";
             file.close();
         }
     }
@@ -57,9 +61,14 @@ public:
             int format_or_legacy_lang = 0;
             int lang_val = (int)LANG_EN, t_idx = 0, c_size = 1;
             file >> format_or_legacy_lang;
-            if (format_or_legacy_lang == 3) {
+            if (format_or_legacy_lang == 4) {
+                int swap_buttons = 0, sound = 1;
+                file >> lang_val >> t_idx >> c_size >> swap_buttons >> sound;
+                current_lang = LANG_EN;
+                swap_confirm_buttons = (swap_buttons != 0);
+                sound_enabled = (sound != 0);
+            } else if (format_or_legacy_lang == 3) {
                 file >> lang_val >> t_idx >> c_size;
-                // Keep this release English-only. Do not restore an older Arabic preference.
                 current_lang = LANG_EN;
             } else if (format_or_legacy_lang == 2) {
                 // Version 2 was written by builds that forcibly saved English at startup.
