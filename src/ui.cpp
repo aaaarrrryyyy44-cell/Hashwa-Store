@@ -32,10 +32,10 @@ static void DrawText(SDL_Renderer* renderer, int x, int y, const std::string& va
         SDL_SetTextureAlphaMod(atlas, color.a);
         int cursor = x;
         for (unsigned char ch : value) {
-            if (ch < 32 || ch > 126) { cursor += 6 * scale; continue; }
+            if (ch < 32 || ch > 126) { cursor += 8 * scale; continue; }
             const int index = static_cast<int>(ch) - 32;
             SDL_Rect source = {(index % 16) * 24, (index / 16) * 32, 24, 32};
-            SDL_Rect target = {cursor, y, 6 * scale, 8 * scale};
+            SDL_Rect target = {cursor, y, 8 * scale, 10 * scale};
             SDL_RenderCopy(renderer, atlas, &source, &target);
             cursor += 6 * scale;
         }
@@ -91,7 +91,7 @@ static void DrawText(SDL_Renderer* renderer, int x, int y, const std::string& va
     for(char raw:value) {
         char ch=(raw>='a'&&raw<='z') ? char(raw-'a'+'A') : raw;
         auto it=font.find(ch);
-        if(it==font.end()) { cursor += 6*scale; continue; }
+        if(it==font.end()) { cursor += 8*scale; continue; }
         for(int row=0;row<7;row++) for(int col=0;col<5;col++) {
             if(it->second[row][col]=='1') {
                 SDL_Rect px={cursor+col*scale,y+row*scale,scale,scale};
@@ -108,8 +108,8 @@ static void DrawTextFit(SDL_Renderer* renderer, int x, int y, int max_width,
                         const std::string& value, int max_scale, SDL_Color color) {
     if (max_width <= 0 || value.empty()) return;
     int scale = std::max(1, max_scale);
-    while (scale > 1 && static_cast<int>(value.size()) * 6 * scale > max_width) --scale;
-    const int max_chars = max_width / (6 * scale);
+    while (scale > 1 && static_cast<int>(value.size()) * 8 * scale > max_width) --scale;
+    const int max_chars = max_width / (8 * scale);
     std::string visible = value;
     if (static_cast<int>(visible.size()) > max_chars) {
         if (max_chars > 3) visible = visible.substr(0, max_chars - 3) + "...";
