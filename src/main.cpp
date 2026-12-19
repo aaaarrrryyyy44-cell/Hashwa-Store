@@ -1029,9 +1029,16 @@ int main(int argc, char* argv[]) {
             modal_links = GetPackageLinks(active_items[ui.selected_game_idx], ui.modal_option_idx);
         RenderStoreUI(renderer, ui, active_theme, settings.cover_size, filtered_games, filtered_apps, settings.current_lang, GetDownloadStatus(), downloaded_packages, network_online, ui.modal_showing_links, ui.selected_package_idx, modal_links, settings.swap_confirm_buttons, settings.sound_enabled, delta_time);
 
-        // تحديث الشاشة
+        // VSYNC is used by the accelerated renderer; this fallback cap keeps
+        // the software renderer near 60 Hz without busy-waiting.
         SDL_RenderPresent(renderer);
-        SDL_Delay(1); // Yield a tiny slice to the system without adding visible input latency.
+        if (performance_frequency > 0) {
+            const Uint64 frame_end = SDL_GetPerformanceCounter();
+            const double elapsed = static_cast<double>(frame_end - frame_counter) /
+                                   static_cast<double>(performance_frequency);
+            const double remaining = (1.0 / 60.0) - elapsed;
+            if (remaining > 0.002) SDL_Delay(static_cast<Uint32>(remaining * 1000.0));
+        }
     }
 
     // تنظيف الموارد عند الإغلاق
