@@ -21,6 +21,7 @@ static void DrawText(SDL_Renderer* renderer, int x, int y, const std::string& va
     if (!atlas) {
         SDL_Surface* surface = SDL_LoadBMP("/app0/assets/font_atlas.bmp");
         if (surface) {
+            SDL_SetColorKey(surface, SDL_TRUE, SDL_MapRGB(surface->format, 0, 0, 0));
             atlas = SDL_CreateTextureFromSurface(renderer, surface);
             SDL_FreeSurface(surface);
             if (atlas) SDL_SetTextureBlendMode(atlas, SDL_BLENDMODE_BLEND);
