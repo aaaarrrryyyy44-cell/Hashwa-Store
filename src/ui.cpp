@@ -270,8 +270,13 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
     if (games.empty()) {
         DrawRect(renderer,300,330,SCREEN_WIDTH-600,260,{12,20,36,225},true);
         DrawRect(renderer,300,330,SCREEN_WIDTH-600,260,{0,190,255,110},false);
-        DrawText(renderer,430,405,"NO TITLES FOUND",5,{245,248,255,255});
-        DrawText(renderer,430,490,"CHECK YOUR SEARCH OR CONNECTION",2,{145,190,225,255});
+        if (ui.current_tab == 1) {
+            DrawText(renderer,360,405,"NO VERIFIED APPS AVAILABLE",4,{245,248,255,255});
+            DrawText(renderer,360,490,"ONLY APPS VERIFIED FOR FIRMWARE 13.50 ARE SHOWN",2,{145,190,225,255});
+        } else {
+            DrawText(renderer,430,405,"NO TITLES FOUND",5,{245,248,255,255});
+            DrawText(renderer,430,490,"CHECK YOUR SEARCH OR CONNECTION",2,{145,190,225,255});
+        }
         return;
     }
     const int first = (ui.selected_game_idx / page_size) * page_size;
@@ -288,7 +293,9 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
         DrawRect(renderer,x+5,y+8,card_w,card_h,{0,0,0,125},true);
         DrawRect(renderer,x,y,card_w,card_h,selected?SDL_Color{16,30,52,250}:SDL_Color{10,17,31,242},true);
         DrawRect(renderer,x+1,y+1,card_w-2,card_h-2,{255,255,255,selected?Uint8(62):Uint8(24)},false);
-        const SDL_Rect art={x+14,y+18,126,184};
+        const int art_w = cover_size == COVER_SMALL ? 110 : (cover_size == COVER_LARGE ? 138 : 126);
+        const int art_h = cover_size == COVER_SMALL ? 160 : (cover_size == COVER_LARGE ? 202 : 184);
+        const SDL_Rect art={x+14,y+18,art_w,art_h};
         DrawRect(renderer,art.x-3,art.y-3,art.w+6,art.h+6,{3,7,14,255},true);
         SDL_Texture* cover=nullptr;
         auto it=cache.find(game.id);
@@ -301,9 +308,9 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
         if(cover) DrawCoverFit(renderer,cover,art);
         else {DrawRect(renderer,art.x,art.y,art.w,art.h,{22,35,58,255},true);DrawText(renderer,art.x+12,art.y+84,"HASHWA",2,{110,190,230,255});}
         DrawRect(renderer,art.x,art.y,art.w,art.h,{255,255,255,45},false);
-        const int info_x=x+154, info_w=card_w-170;
+        const int info_x=x+28+art_w, info_w=card_w-art_w-42;
         if(lang==LANG_AR) DrawArabicAsset(renderer,game.id+"_cardtitle",info_x,y+18,info_w,44);
-        else DrawText(renderer,info_x,y+24,game.title_en.substr(0,13),2,{250,252,255,255});
+        else DrawText(renderer,info_x,y+24,game.title_en.substr(0,12),2,{250,252,255,255});
         DrawRect(renderer,info_x,y+68,info_w,1,{255,255,255,40},true);
         DrawText(renderer,info_x,y+84,"ID "+game.id.substr(0,15),1,{130,185,220,255});
         DrawText(renderer,info_x,y+108,"VERSION "+game.version.substr(0,10),1,{190,205,225,255});
