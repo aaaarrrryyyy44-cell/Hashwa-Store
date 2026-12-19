@@ -29,7 +29,7 @@ inline std::string encode(const std::vector<uint32_t>&v){std::string o;for(uint3
 inline uint32_t ligature(uint32_t c,bool joined){if(c==0x622)return joined?0xFEF6:0xFEF5;if(c==0x623)return joined?0xFEF8:0xFEF7;if(c==0x625)return joined?0xFEFA:0xFEF9;if(c==0x627)return joined?0xFEFC:0xFEFB;return 0;}
 inline std::vector<uint32_t> shape(const std::vector<uint32_t>&v){
  std::vector<uint32_t> o=v;
- for(size_t i=0;i<v.size();++i){if(mark(v[i])||v[i]==0x640)continue;
+ for(size_t i=0;i<v.size();++i){if(o[i]==0||mark(v[i])||v[i]==0x640)continue;
  const Form*f=form(v[i]);if(!f)continue;size_t p=i,n=i+1;while(p&&mark(v[p-1]))--p;while(n<v.size()&&mark(v[n]))++n;
  const Form*pr=p?form(v[p-1]):nullptr;const Form*nx=n<v.size()?form(v[n]):nullptr;
  bool jp=pr&&pr->next&&f->prev, jn=nx&&f->next&&nx->prev;uint32_t z=f->iso;
