@@ -577,29 +577,31 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
             DrawText(renderer,170,220,"SYSTEM SETTINGS",4,{250,252,255,255});
             DrawText(renderer,170,282,"Use the D-pad to select and adjust each option.",2,{145,185,220,255});
         }
-        // Four focused settings cards: size, accent, confirm-button mapping and sound.
-        const int card_w=760, card_h=150, card_gap=34, card_x[2]={170, 170+card_w+card_gap};
-        const int card_y[2]={365, 535};
-        const std::string values[4]={
+        // Five persistent settings: cover scale, accent, confirm mapping, sound and language.
+        const int card_w=760, card_h=132, card_gap=34, card_x[2]={170, 170+card_w+card_gap};
+        const int card_y[3]={350, 500, 650};
+        const std::string values[5]={
             cover_size==COVER_SMALL?"SMALL":(cover_size==COVER_LARGE?"LARGE":"MEDIUM"),
             theme.name_en,
             swap_confirm_buttons ? "CIRCLE CONFIRMS" : "CROSS CONFIRMS",
-            sound_enabled ? "ON" : "OFF"
+            sound_enabled ? "ON" : "OFF",
+            lang == LANG_AR ? "ARABIC / RTL" : "ENGLISH / LTR"
         };
-        const char* labels[4]={"GAME COVER SIZE","ACCENT COLOR THEME","CONFIRM BUTTON","UI SOUND"};
-        for(int i=0;i<4;++i){
-            const int x=card_x[i%2], y=card_y[i/2];
+        const char* labels[5]={"GAME COVER SIZE","ACCENT COLOR THEME","CONFIRM BUTTON","UI SOUND","INTERFACE LANGUAGE"};
+        for(int i=0;i<5;++i){
+            const int x=(i==4)?card_x[0]+card_w/2:card_x[i%2];
+            const int y=card_y[i/2];
             const bool active=ui.selected_setting_idx==i;
             DrawRect(renderer,x,y,card_w,card_h,active?SDL_Color{18,55,88,245}:SDL_Color{255,255,255,12},true);
             DrawRect(renderer,x,y,card_w,card_h,active?SDL_Color{theme.primary.r,theme.primary.g,theme.primary.b,220}:SDL_Color{255,255,255,38},false);
-            DrawText(renderer,x+28,y+28,labels[i],3,{235,242,252,255});
-            DrawText(renderer,x+28,y+82,values[i],3,active?SDL_Color{90,225,255,255}:SDL_Color{220,230,245,255});
+            DrawText(renderer,x+28,y+22,labels[i],3,{235,242,252,255});
+            DrawText(renderer,x+28,y+72,values[i],3,active?SDL_Color{90,225,255,255}:SDL_Color{220,230,245,255});
             if(active) DrawNeonGlow(renderer,x,y,card_w,card_h,SDL_Color{0,205,255,220},SDL_Color{120,90,245,180});
         }
-        if(lang==LANG_AR) DrawArabicAsset(renderer,"ui_settings_controls",170,710,1120,64);
+        if(lang==LANG_AR) DrawArabicAsset(renderer,"ui_settings_controls",170,830,1120,54);
         else {
-            DrawText(renderer,170,710,"UP / DOWN: FOCUS     LEFT / RIGHT: CHANGE     SETTINGS AUTO-SAVE",2,{160,195,225,255});
-            DrawText(renderer,170,750,"CONFIRM BUTTON: CROSS / CIRCLE     UI SOUND: ON / OFF",2,{160,195,225,255});
+            DrawText(renderer,170,830,"UP / DOWN: FOCUS     LEFT / RIGHT: CHANGE     SETTINGS AUTO-SAVE",2,{160,195,225,255});
+            DrawText(renderer,170,865,"LANGUAGE: ENGLISH / ARABIC     CONFIRM: CROSS / CIRCLE     SOUND: ON / OFF",2,{160,195,225,255});
         }
     }
 
