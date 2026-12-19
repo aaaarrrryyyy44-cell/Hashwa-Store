@@ -100,6 +100,7 @@ static int ModalOptionCount(const std::vector<GameItem>& items, int selected_ind
 static int g_net_pool = -1;
 static int g_http_ctx = -1;
 static int g_http_template = -1;
+static void UpdateDownloadProgress(const std::string& title, long long received, long long total);
 
 static bool InitializeNetwork() {
     if (sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_NET) < 0) return false;
@@ -161,18 +162,31 @@ static bool HttpDownloadFile(const std::string& url, const std::string& output_p
     int statusCode = 0;
     if (sceHttpSendRequest(reqId, NULL, 0) >= 0 &&
         sceHttpGetStatusCode(reqId, &statusCode) >= 0 && statusCode == 200) {
+        int32_t length_result = -1;
+        size_t content_length = 0;
+        if (sceHttpGetResponseContentLength(reqId, &length_result, &content_length) < 0 ||
+            length_result != 0) content_length = 0;
         std::ofstream file(output_path.c_str(), std::ios::binary | std::ios::trunc);
         if (file.is_open()) {
             unsigned char buffer[32768];
             long long totalBytes = 0;
+            long long last_reported_bytes = 0;
             bool readError = false;
             int readBytes = 0;
+            UpdateDownloadProgress(output_path, 0, static_cast<long long>(content_length));
             while ((readBytes = sceHttpReadData(reqId, buffer, sizeof(buffer))) > 0) {
                 file.write(reinterpret_cast<const char*>(buffer), readBytes);
                 if (!file.good()) { readError = true; break; }
                 totalBytes += readBytes;
+                if (totalBytes - last_reported_bytes >= 1024 * 1024) {
+                    UpdateDownloadProgress(output_path, totalBytes, static_cast<long long>(content_length));
+                    last_reported_bytes = totalBytes;
+                }
             }
             file.close();
+            if (content_length > 0 && totalBytes != static_cast<long long>(content_length))
+                readError = true;
+            UpdateDownloadProgress(output_path, totalBytes, static_cast<long long>(content_length));
             success = !readError && readBytes == 0 && totalBytes > 0;
             if (!success) remove(output_path.c_str());
         }
@@ -284,6 +298,21 @@ static std::string GetDownloadStatus() {
     return status;
 }
 
+static void UpdateDownloadProgress(const std::string& title, long long received, long long total) {
+    char status[256];
+    const double received_mb = static_cast<double>(received) / (1024.0 * 1024.0);
+    if (total > 0) {
+        const double total_mb = static_cast<double>(total) / (1024.0 * 1024.0);
+        const int percent = static_cast<int>((received * 100) / total);
+        std::snprintf(status, sizeof(status), "Downloading: %.52s - %d%% (%.1f/%.1f MB)",
+                      title.c_str(), std::min(100, percent), received_mb, total_mb);
+    } else {
+        std::snprintf(status, sizeof(status), "Downloading: %.52s - %.1f MB received",
+                      title.c_str(), received_mb);
+    }
+    SetDownloadStatus(status);
+}
+
 static void* DownloadInstallWorker(void* opaque) {
     DownloadTaskData* task = static_cast<DownloadTaskData*>(opaque);
     if (DownloadPkgFile(task->url, task->path)) {
@@ -293,7 +322,8 @@ static void* DownloadInstallWorker(void* opaque) {
         else
             SetDownloadStatus("Downloaded, install not started: " + error);
     } else {
-        SetDownloadStatus("Download failed - check internet");
+        remove(task->path.c_str());
+        SetDownloadStatus("Download failed or incomplete - check source and internet");
     }
     pthread_mutex_lock(&g_download_mutex);
     g_download_active = false;
@@ -386,6 +416,7 @@ int main(int argc, char* argv[]) {
             try {
                 nlohmann::json catalog;
                 catalog_file >> catalog;
+                const std::string target_firmware = catalog.value("target_firmware", std::string());
                 if (catalog.contains("games") && catalog["games"].is_array()) {
                     for (const auto& item : catalog["games"]) {
                         GameItem game;
@@ -418,15 +449,21 @@ int main(int argc, char* argv[]) {
                             // Never show an app unless the catalog explicitly verifies support
                             // for this console firmware. Unknown compatibility is treated as unsafe.
                             bool firmware_verified = false;
-                            if (item.contains("supported_firmware") && item["supported_firmware"].is_array()) {
+                            if (!target_firmware.empty() &&
+                                item.contains("supported_firmware") && item["supported_firmware"].is_array()) {
                                 for (const auto& firmware : item["supported_firmware"]) {
-                                    if (firmware.is_string() && firmware.get<std::string>() == "13.50") {
+                                    if (firmware.is_string() && firmware.get<std::string>() == target_firmware) {
                                         firmware_verified = true;
                                         break;
                                     }
                                 }
                             }
-                            if (firmware_verified) apps.push_back(game);
+                            const bool app_metadata_verified =
+                                !game.title_en.empty() && !game.title_ar.empty() &&
+                                !game.version.empty() && game.version != "—" &&
+                                game.cover_url.compare(0, 8, "https://") == 0 &&
+                                game.base_pkg.compare(0, 8, "https://") == 0;
+                            if (firmware_verified && app_metadata_verified) apps.push_back(game);
                         } else {
                             games.push_back(game);
                         }
