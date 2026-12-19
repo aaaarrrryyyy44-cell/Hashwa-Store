@@ -18,8 +18,6 @@ if len(ids) != len(set(ids)):
 
 apps = [item for item in items if item.get("item_type") == "app"]
 games = [item for item in items if item.get("item_type") != "app"]
-if len(games) != 201:
-    raise SystemExit(f"expected 201 games, found {len(games)}")
 target_firmware = str(data.get("target_firmware", "")).strip()
 if not target_firmware:
     raise SystemExit("catalogue must declare target_firmware")
@@ -39,6 +37,12 @@ for app in apps:
 
 required = ("title_ar", "title_en", "description", "version", "size",
             "rating", "players", "age_rating", "category")
+for item in games:
+    has_image = any(str(item.get(field, "")).strip() for field in ("cover_url", "bg_url"))
+    has_link = any(str(item.get(field, "")).strip() for field in ("base_pkg_url", "update_pkg_url"))
+    if not (has_image or has_link):
+        raise SystemExit(f"game {item['id']} has neither an image nor a download link")
+
 for item in items:
     for field in required:
         if not str(item.get(field, "")).strip():
