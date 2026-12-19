@@ -44,14 +44,15 @@ static void DrawTextFit(SDL_Renderer* renderer, int x, int y, int max_width,
                         const std::string& value, int max_scale, SDL_Color color) {
     if (max_width <= 0 || value.empty()) return;
     int scale = std::max(1, max_scale);
-    while (scale > 1 && static_cast<int>(value.size()) * 8 * scale > max_width) --scale;
-    const int max_chars = max_width / (8 * scale);
-    std::string visible = value;
+    const std::vector<uint32_t> decoded = hashwa_arabic::decode(value);
+    while (scale > 1 && static_cast<int>(decoded.size()) * 13 * scale > max_width) --scale;
+    const int max_chars = std::max(1, max_width / (13 * scale));
+    std::vector<uint32_t> visible = decoded;
     if (static_cast<int>(visible.size()) > max_chars) {
-        if (max_chars > 3) visible = visible.substr(0, max_chars - 3) + "...";
-        else visible = visible.substr(0, max_chars);
+        visible.resize(static_cast<size_t>(max_chars > 3 ? max_chars - 3 : max_chars));
+        if (max_chars > 3) { visible.push_back('.'); visible.push_back('.'); visible.push_back('.'); }
     }
-    DrawText(renderer, x, y, visible, scale, color);
+    DrawText(renderer, x, y, hashwa_arabic::encode(visible), scale, color);
 }
 
 static bool DrawArabicAsset(SDL_Renderer* renderer, const std::string& name, int x, int y, int width, int height) {
