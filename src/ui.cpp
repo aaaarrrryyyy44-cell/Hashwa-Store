@@ -103,6 +103,21 @@ static void DrawText(SDL_Renderer* renderer, int x, int y, const std::string& va
 }
 
 
+// Draw single-line labels at the largest scale that fits the available pixel width.
+static void DrawTextFit(SDL_Renderer* renderer, int x, int y, int max_width,
+                        const std::string& value, int max_scale, SDL_Color color) {
+    if (max_width <= 0 || value.empty()) return;
+    int scale = std::max(1, max_scale);
+    while (scale > 1 && static_cast<int>(value.size()) * 6 * scale > max_width) --scale;
+    const int max_chars = max_width / (6 * scale);
+    std::string visible = value;
+    if (static_cast<int>(visible.size()) > max_chars) {
+        if (max_chars > 3) visible = visible.substr(0, max_chars - 3) + "...";
+        else visible = visible.substr(0, max_chars);
+    }
+    DrawText(renderer, x, y, visible, scale, color);
+}
+
 static bool DrawArabicAsset(SDL_Renderer* renderer, const std::string& name, int x, int y, int width, int height) {
     static std::map<std::string, SDL_Texture*> cache;
     static SDL_Renderer* cache_renderer = nullptr;
@@ -520,10 +535,10 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
         DrawRect(renderer,170,355,12,12,busy?SDL_Color{16,220,150,255}:SDL_Color{120,145,175,255},true);
         if (lang == LANG_AR) {
             DrawArabicAsset(renderer,unavailable?"ui_status_unavailable":(busy?"ui_status_downloading":"ui_status_ready"),200,338,700,60);
-            DrawText(renderer,170,395,download_status.substr(0,72),2,{245,248,255,255});
+            DrawTextFit(renderer,170,395,SCREEN_WIDTH-360,download_status,3,{245,248,255,255});
         } else {
             DrawText(renderer,200,350,busy?"TRANSFER IN PROGRESS":"LATEST ACTIVITY",2,{125,210,245,255});
-            DrawText(renderer,170,395,download_status.substr(0,92),3,{245,248,255,255});
+            DrawTextFit(renderer,170,395,SCREEN_WIDTH-360,download_status,3,{245,248,255,255});
         }
         const size_t percent_pos=download_status.find('%');
         if(busy && percent_pos!=std::string::npos){
