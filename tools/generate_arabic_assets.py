@@ -89,6 +89,21 @@ def make_fallback_poster(item, item_id):
     image.save(os.path.join(output_dir, item_id + ".bmp"), format="BMP")
 
 labels = {
+    "cat_all":"الكل", "cat_action":"أكشن", "cat_adventure":"مغامرات", "cat_rpg":"تقمص أدوار",
+    "cat_shooter":"تصويب", "cat_horror":"رعب", "cat_sports":"رياضة", "cat_racing":"سباقات",
+    "cat_strategy":"استراتيجية", "cat_survival":"بقاء", "cat_platformer":"منصات", "cat_other":"أخرى",
+    "r3_next":"التالي", "no_apps":"لا توجد تطبيقات متوافقة مع إصدار النظام", "no_titles":"لا توجد ألعاب مطابقة",
+    "check_connection":"تحقق من البحث أو اتصال الإنترنت", "catalogue_only":"مدخل في الفهرس فقط",
+    "source_unverified":"رابط الحزمة غير متحقق", "page":"صفحة", "of":"من",
+    "server_online":"الخادم متصل", "offline_cache":"غير متصل / نسخة مخزنة",
+    "download_manager":"مدير التنزيلات", "transfer_status":"حالة نقل الحزمة / فحص الملف",
+    "downloaded_packages":"الحزم التي اكتمل تنزيلها", "no_completed_packages":"لا توجد ملفات حزم مكتملة",
+    "settings_label_cover":"حجم غلاف اللعبة", "settings_label_theme":"لون الواجهة",
+    "settings_label_confirm":"زر التأكيد", "settings_label_sound":"صوت الواجهة", "settings_label_language":"لغة الواجهة",
+    "settings_cover_value_small":"صغير", "settings_cover_value_medium":"متوسط", "settings_cover_value_large":"كبير",
+    "settings_confirm_circle":"دائرة للتأكيد", "settings_confirm_cross":"إكس للتأكيد",
+    "settings_sound_on":"الصوت يعمل", "settings_sound_off":"الصوت متوقف",
+    "settings_language_ar":"العربية / من اليمين لليسار", "settings_language_en":"الإنجليزية / من اليسار لليمين",
     "tab_games":"الألعاب", "tab_apps":"التطبيقات", "tab_downloads":"التنزيلات",
     "tab_settings":"الإعدادات", "search_title":"ابحث باسم اللعبة أو التطبيق أو الرمز", "search_hint":"اضغط OPTIONS لفتح البحث", "search_note":"× اختيار   ○ حذف   OPTIONS إنهاء البحث", "settings_title":"إعدادات المكتبة",
     "settings_language":"لغة الواجهة: العربية", "settings_theme":"تغيير لون الواجهة",
