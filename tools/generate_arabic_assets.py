@@ -162,6 +162,8 @@ for key, value in labels.items():
         save_text("AR_ui_" + key, value, 300, 72, 32, 1)
     elif key.startswith("footer_") or key in ("available", "not_listed"):
         save_text("AR_ui_" + key, value, 400, 72, 30, 1)
+    elif key == "page_label":
+        save_text("AR_ui_" + key, value, 400, 72, 38, 1, "semibold")
     else:
         save_text("AR_ui_" + key, value, 900, 72, 34, 1)
 
