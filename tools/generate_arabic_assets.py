@@ -135,9 +135,9 @@ def make_fallback_poster(item, item_id):
 labels = {
     "tab_games":"الألعاب", "tab_apps":"التطبيقات", "tab_downloads":"التنزيلات",
     "tab_settings":"الإعدادات", "search_title":"ابحث باسم اللعبة أو التطبيق أو الرمز", "search_hint":"اضغط OPTIONS لفتح البحث", "search_note":"× اختيار   ○ حذف   OPTIONS إنهاء البحث", "settings_title":"إعدادات المكتبة",
-    "settings_language":"لغة الواجهة: العربية", "settings_theme":"تغيير لون الواجهة",
+    "settings_language":"لغة الواجهة", "settings_theme":"لون الواجهة",
     "settings_cover":"حجم أغلفة الألعاب",
-    "settings_controls":"يمين ويسار: تغيير الحجم   مثلث: اللغة   مربع: اللون",
+    "settings_controls":"أعلى وأسفل: اختيار الإعداد   يمين ويسار: تغيير القيمة",
     "downloads_title":"ملفات الحزم التي تم تنزيلها", "downloads_empty":"لا توجد حزم تم تنزيلها بعد",
     "downloads_path":"مسار الحفظ: /data/HashwaStore/downloads",
     "downloads_note":"يبدأ التثبيت عبر مثبت النظام وتظهر حالته في إشعارات البلايستيشن",
@@ -146,6 +146,17 @@ labels = {
     "available":"الرابط متوفر", "not_listed":"لا يوجد رابط",
     "footer_select":"× تحديد", "footer_back":"○ رجوع", "footer_tabs":"L1 / R1 الأقسام", "status_ready":"جاهز", "status_downloading":"جارٍ التنزيل", "status_downloaded":"اكتمل التنزيل", "status_failed":"تعذر إكمال العملية", "status_installing":"بدأ التثبيت عبر النظام", "status_unavailable":"لا يوجد رابط تنزيل", "status_busy":"يوجد تنزيل جارٍ بالفعل",
 }
+# Compact, consistently weighted values used by the three horizontal settings cards.
+setting_values = {
+    "value_cover_small": "صغير", "value_cover_medium": "متوسط", "value_cover_large": "كبير",
+    "value_language_ar": "العربية", "value_language_en": "English",
+    "value_theme_0": "أزرق بلايستيشن", "value_theme_1": "أحمر ناري",
+    "value_theme_2": "بنفسجي ملكي", "value_theme_3": "أخضر زمردي",
+    "value_theme_4": "ذهبي فاخر",
+}
+for key, value in setting_values.items():
+    save_text("AR_ui_" + key, value, 420, 72, 30, 1, "semibold")
+
 for key, value in labels.items():
     if key.startswith("tab_"):
         save_text("AR_ui_" + key, value, 300, 72, 32, 1)
