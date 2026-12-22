@@ -489,13 +489,13 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
         const char* labels_en[3]={"GAME COVER SIZE","ACCENT COLOR THEME","INTERFACE LANGUAGE"};
         const std::string cover_value=cover_size==COVER_SMALL?"SMALL":(cover_size==COVER_LARGE?"LARGE":"MEDIUM");
         const std::string theme_value=theme.name_en;
-        const std::string language_value=settings.current_lang==LANG_AR?"ARABIC":"ENGLISH";
+        const std::string language_value=lang==LANG_AR?"ARABIC":"ENGLISH";
         const std::string values_en[3]={cover_value,theme_value,language_value};
         const char* labels_ar[3]={"ui_settings_cover","ui_settings_theme","ui_settings_language"};
         const char* values_ar[3]={
             cover_size==COVER_SMALL?"ui_value_cover_small":(cover_size==COVER_LARGE?"ui_value_cover_large":"ui_value_cover_medium"),
-            settings.theme_index==0?"ui_value_theme_0":(settings.theme_index==1?"ui_value_theme_1":(settings.theme_index==2?"ui_value_theme_2":(settings.theme_index==3?"ui_value_theme_3":"ui_value_theme_4"))),
-            settings.current_lang==LANG_AR?"ui_value_language_ar":"ui_value_language_en"
+            theme.name_ar=="أزرق بلايستيشن"?"ui_value_theme_0":(theme.name_ar=="أحمر ناري"?"ui_value_theme_1":(theme.name_ar=="بنفسجي ملكي"?"ui_value_theme_2":(theme.name_ar=="أخضر زمردي"?"ui_value_theme_3":"ui_value_theme_4"))),
+            lang==LANG_AR?"ui_value_language_ar":"ui_value_language_en"
         };
         for(int i=0;i<3;++i){
             const bool active=ui.selected_setting_idx==i;
