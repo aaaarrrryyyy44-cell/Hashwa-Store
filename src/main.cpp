@@ -619,6 +619,26 @@ int main(int argc, char* argv[]) {
         remove(catalog_temp.c_str());
         bool catalog_reachable = HttpDownloadFile(URL_GAMES_JSON, catalog_temp);
         if (catalog_reachable) {
+            // A successful HTTP response can still be an HTML error page or
+            // malformed JSON. Never replace the offline cache with it.
+            try {
+                std::ifstream candidate(catalog_temp.c_str());
+                nlohmann::json parsed;
+                candidate >> parsed;
+                catalog_reachable = parsed.is_object() &&
+                    parsed.contains("games") && parsed["games"].is_array() &&
+                    !parsed["games"].empty();
+                if (catalog_reachable) {
+                    for (const auto& item : parsed["games"]) {
+                        if (!item.is_object()) { catalog_reachable = false; break; }
+                    }
+                }
+            } catch (const std::exception&) {
+                catalog_reachable = false;
+            }
+            if (!catalog_reachable) remove(catalog_temp.c_str());
+        }
+        if (catalog_reachable) {
             if (std::rename(catalog_temp.c_str(), catalog_cache.c_str()) != 0) {
                 remove(catalog_temp.c_str());
                 catalog_reachable = false;
