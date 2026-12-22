@@ -433,7 +433,7 @@ void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const
             DrawText(renderer, mx + 90, ry + 54, dlc_name.substr(0, 28), 2, {170,205,235,255});
         }
         const bool available = (i == 0) ? !game.base_pkg.empty() :
-                               (i == 1) ? !game.update_pkg.empty() : !game.dlcs.empty();
+                               (i == 1) ? !game.update_pkg.empty() : (!game.dlcs.empty() && !game.dlcs[std::max(0, std::min(selected_option - 2, static_cast<int>(game.dlcs.size()) - 1))].url.empty());
         if (lang == LANG_AR) DrawArabicAsset(renderer, available ? "ui_available" : "ui_not_listed", mx + mw - 620, ry + 12, 260, 58);
         else DrawText(renderer, mx + mw - 650, ry + 30, available ? "AVAILABLE" : "NOT LISTED", 2,
                       available ? SDL_Color{80,230,170,255} : SDL_Color{150,155,170,255});
@@ -473,8 +473,12 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
         RenderSearchPanel(renderer, ui, lang);
         RenderGamesGrid(renderer, ui, theme, cover_size, active_items, lang);
     } else if (ui.current_tab == 2) {
-        DrawRect(renderer, 120, 200, SCREEN_WIDTH - 240, 500, {15, 21, 38, 200}, true);
-        DrawNeonGlow(renderer, 120, 200, SCREEN_WIDTH - 240, 500, {0, 242, 254, 255}, {0, 114, 255, 255});
+        // Layered download workspace with a distinct header and file area.
+        DrawRect(renderer, 120, 200, SCREEN_WIDTH - 240, 680, {8, 16, 32, 242}, true);
+        DrawRect(renderer, 120, 200, SCREEN_WIDTH - 240, 5, {0, 185, 255, 255}, true);
+        DrawRect(renderer, 145, 610, SCREEN_WIDTH - 290, 235, {16, 30, 52, 230}, true);
+        DrawRect(renderer, 145, 610, 5, 235, {0, 185, 255, 255}, true);
+        DrawNeonGlow(renderer, 120, 200, SCREEN_WIDTH - 240, 680, {0, 242, 254, 255}, {0, 114, 255, 255});
         if (lang == LANG_AR) {
             DrawArabicAsset(renderer, "ui_downloads_title", 170, 240, 1120, 76);
             DrawArabicAsset(renderer, "ui_downloads_path", 170, 320, 1120, 76);
@@ -496,6 +500,12 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
             DrawArabicAsset(renderer, status_asset, 170, 485, 900, 72);
         } else {
             DrawText(renderer, 170, 485, download_status.substr(0, 90), 2, {160,210,240,255});
+        }
+        // Show saved files without implying that they are installed.
+        if (lang == LANG_EN) DrawText(renderer, 175, 630, "SAVED FILES", 3, {160,220,255,255});
+        for (size_t i = 0; i < downloaded_packages.size() && i < 3; ++i) {
+            const std::string name = downloaded_packages[i];
+            DrawText(renderer, 175, 675 + static_cast<int>(i) * 48, name.substr(0, 85), 2, {220,232,245,255});
         }
         // Draw a real percentage bar only when the HTTP response supplied a known content length.
         const size_t percent_pos = download_status.find('%');
@@ -545,14 +555,14 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
                 DrawArabicAsset(renderer,values_ar[i],card_x[i]+24,card_y+126,card_w-48,68);
             } else {
                 DrawText(renderer,card_x[i]+24,card_y+34,labels_en[i],2,{235,242,252,255});
-                DrawText(renderer,card_x[i]+24,card_y+88,"LEFT / RIGHT TO CHANGE",1,{135,185,220,255});
+                DrawText(renderer,card_x[i]+24,card_y+88,"UP / DOWN TO CHANGE",1,{135,185,220,255});
                 DrawText(renderer,card_x[i]+24,card_y+150,"< "+values_en[i]+" >",3,active?SDL_Color{90,225,255,255}:SDL_Color{220,230,245,255});
             }
             if(active) DrawNeonGlow(renderer,card_x[i],card_y,card_w,card_h,SDL_Color{0,205,255,220},SDL_Color{120,90,245,180});
         }
         if(lang==LANG_AR) DrawArabicAsset(renderer,"ui_settings_controls",170,680,1450,72);
         else {
-            DrawText(renderer,170,680,"UP / DOWN: FOCUS CARD     LEFT / RIGHT: CHANGE VALUE",2,{160,195,225,255});
+            DrawText(renderer,170,680,"LEFT / RIGHT: FOCUS CARD     UP / DOWN: CHANGE VALUE",2,{160,195,225,255});
             DrawText(renderer,170,730,"L1 / R1: SWITCH PAGE     SETTINGS ARE SAVED AUTOMATICALLY",2,{160,195,225,255});
         }
     }
