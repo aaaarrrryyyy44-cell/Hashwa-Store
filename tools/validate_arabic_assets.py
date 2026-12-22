@@ -24,6 +24,7 @@ for item in items:
     expected.update({
         f"AR_{item_id}_title.bmp": (900, 72),
         f"AR_{item_id}_cardtitle.bmp": (300, 90),
+        f"AR_{item_id}_cardinfo.bmp": (300, 220),
         f"AR_{item_id}_info.bmp": (900, 150),
         f"AR_{item_id}_description.bmp": (900, 150),
         f"BG_{item_id}.bmp": (320, 180),
