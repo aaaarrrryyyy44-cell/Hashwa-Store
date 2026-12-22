@@ -90,7 +90,17 @@ static bool DrawArabicAsset(SDL_Renderer* renderer, const std::string& name, int
         SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
         cache[name] = texture;
     }
-    SDL_Rect target = {x, y, width, height};
+    // Preserve the bitmap's original glyph proportions; stretching Arabic
+    // horizontally or vertically makes dots and diacritics look inconsistent.
+    int source_w = 0, source_h = 0;
+    if (SDL_QueryTexture(texture, nullptr, nullptr, &source_w, &source_h) != 0 ||
+        source_w <= 0 || source_h <= 0 || width <= 0 || height <= 0) return false;
+    const float scale = std::min(static_cast<float>(width) / source_w,
+                                 static_cast<float>(height) / source_h);
+    const int fitted_w = std::max(1, static_cast<int>(std::lround(source_w * scale)));
+    const int fitted_h = std::max(1, static_cast<int>(std::lround(source_h * scale)));
+    SDL_Rect target = {x + (width - fitted_w) / 2, y + (height - fitted_h) / 2,
+                       fitted_w, fitted_h};
     SDL_RenderCopy(renderer, texture, nullptr, &target);
     return true;
 }
