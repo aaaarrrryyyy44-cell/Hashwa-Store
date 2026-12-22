@@ -212,9 +212,33 @@ static bool HttpDownloadFile(const std::string& url, const std::string& output_p
     return success;
 }
 
-// تحميل ملفات PKG يستخدم اتصال المكتبة نفسه بعد تهيئته.
+// Download to a temporary path, validate the PS4 PKG signature, then atomically publish it.
+// A failed or interrupted transfer must never leave a partial .pkg that looks installable.
 bool DownloadPkgFile(const std::string& url, const std::string& output_path, const std::string& display_name) {
-    return HttpDownloadFile(url, output_path, display_name);
+    const std::string temporary_path = output_path + ".part";
+    remove(temporary_path.c_str());
+    if (!HttpDownloadFile(url, temporary_path, display_name)) {
+        remove(temporary_path.c_str());
+        return false;
+    }
+    struct stat info = {};
+    if (stat(temporary_path.c_str(), &info) != 0 || info.st_size < 0x1000) {
+        remove(temporary_path.c_str());
+        return false;
+    }
+    std::ifstream header_file(temporary_path.c_str(), std::ios::binary);
+    unsigned char magic[4] = {};
+    header_file.read(reinterpret_cast<char*>(magic), sizeof(magic));
+    if (header_file.gcount() != 4 || magic[0] != 0x7f || magic[1] != 0x43 ||
+        magic[2] != 0x4e || magic[3] != 0x54) {
+        remove(temporary_path.c_str());
+        return false;
+    }
+    if (std::rename(temporary_path.c_str(), output_path.c_str()) != 0) {
+        remove(temporary_path.c_str());
+        return false;
+    }
+    return true;
 }
 
 // تثبيت PKG عبر خدمة النظام BGFT مثل مثبت GoldHEN؛ لا يحذف أي تطبيق موجود.
