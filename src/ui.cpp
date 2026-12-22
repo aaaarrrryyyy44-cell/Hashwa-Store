@@ -469,27 +469,32 @@ void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const
     }
 
     const bool is_app = game.item_type == "app";
-    const char* labels[3] = {"BASE GAME", "GAME UPDATE", "DLC / ADD-ONS"};
-    const char* arabic_actions[3] = {"ui_action_base", "ui_action_update", "ui_action_dlc"};
-    const int action_count = is_app ? 1 : 3;
-    for (int i = 0; i < action_count; i++) {
-        int ry = my + 335 + i * 105;
-        const bool selected = (i == selected_option) || (i == 2 && selected_option >= 2);
-        DrawRect(renderer, mx + 60, ry, mw - 500, 82, selected ? SDL_Color{20,55,92,220} : SDL_Color{255,255,255,16}, true);
-        DrawRect(renderer, mx + 60, ry, mw - 500, 82, selected ? SDL_Color{0,242,254,220} : SDL_Color{255,255,255,35}, false);
-        if (lang == LANG_AR) DrawArabicAsset(renderer, is_app ? "ui_action_app" : arabic_actions[i], mx + 90, ry + 8, mw - 690, 62);
-        else DrawText(renderer, mx + 90, ry + 25, is_app ? "DOWNLOAD APP" : labels[i], 3, {255,255,255,255});
-        if (i == 2 && !game.dlcs.empty()) {
-            const int dlc_index = std::max(0, std::min(selected_option - 2, static_cast<int>(game.dlcs.size()) - 1));
-            const std::string dlc_name = game.dlcs[dlc_index].name_en.empty() ? game.dlcs[dlc_index].name_ar : game.dlcs[dlc_index].name_en;
-            DrawText(renderer, mx + 90, ry + 54, dlc_name.substr(0, 28), 2, {170,205,235,255});
+    const int count = is_app ? 1 : 2 + static_cast<int>(game.dlcs.size());
+    // Keep the focused row visible; every DLC has its own selectable row.
+    const int first = std::max(0, std::min(selected_option - 2, count - 3));
+    for (int row = 0; row < 3 && first + row < count; ++row) {
+        const int i = first + row;
+        const int ry = my + 425 + row * 92;
+        const bool selected = i == selected_option;
+        const bool available = i == 0 ? !game.base_pkg.empty() :
+            i == 1 ? !game.update_pkg.empty() : !game.dlcs[i - 2].url.empty();
+        DrawRect(renderer, mx + 60, ry, mw - 500, 78, selected ? SDL_Color{20,55,92,245} : SDL_Color{19,28,47,235}, true);
+        DrawRect(renderer, mx + 60, ry, mw - 500, 78, selected ? SDL_Color{0,205,255,255} : SDL_Color{75,95,125,140}, false);
+        DrawRect(renderer, mx + 70, ry + 12, 5, 54, selected ? SDL_Color{0,205,255,255} : SDL_Color{65,80,105,180}, true);
+        if (lang == LANG_AR) {
+            const char* asset = is_app ? "ui_action_app" : i == 0 ? "ui_action_base" : i == 1 ? "ui_action_update" : "ui_action_dlc";
+            DrawArabicAsset(renderer, asset, mx + 90, ry + 5, 460, 62);
+        } else {
+            const std::string label = is_app ? "DOWNLOAD APP" : i == 0 ? "BASE GAME" : i == 1 ? "GAME UPDATE" : "DLC " + std::to_string(i - 1);
+            DrawText(renderer, mx + 90, ry + 22, label, 3, {245,250,255,255});
         }
-        const bool available = (i == 0) ? !game.base_pkg.empty() :
-                               (i == 1) ? !game.update_pkg.empty() : (!game.dlcs.empty() && !game.dlcs[std::max(0, std::min(selected_option - 2, static_cast<int>(game.dlcs.size()) - 1))].url.empty());
-        if (lang == LANG_AR) DrawArabicAsset(renderer, available ? "ui_available" : "ui_not_listed", mx + mw - 620, ry + 12, 260, 58);
-        else DrawText(renderer, mx + mw - 650, ry + 30, available ? "AVAILABLE" : "NOT LISTED", 2,
+        if (i >= 2) {
+            const std::string number = std::to_string(i - 1);
+            DrawText(renderer, mx + 550, ry + 24, number, 2, {160,220,255,255});
+        }
+        if (lang == LANG_AR) DrawArabicAsset(renderer, available ? "ui_available" : "ui_not_listed", mx + mw - 620, ry + 10, 260, 58);
+        else DrawText(renderer, mx + mw - 650, ry + 25, available ? "AVAILABLE" : "NOT LISTED", 2,
                       available ? SDL_Color{80,230,170,255} : SDL_Color{150,155,170,255});
-        DrawRect(renderer, mx + 80, ry + 16, 8, 50, selected ? SDL_Color{0,242,254,255} : SDL_Color{100,110,130,180}, true);
     }
 }
 
