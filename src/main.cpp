@@ -403,7 +403,7 @@ static void* DownloadInstallWorker(void* opaque) {
         else
             SetDownloadStatus("Downloaded, install not started: " + error);
     } else {
-        remove(task->path.c_str());
+        // DownloadPkgFile uses a .part file and atomic rename; preserve any previous valid PKG.
         SetDownloadStatus("Download failed or incomplete - check source and internet");
     }
     pthread_mutex_lock(&g_download_mutex);
