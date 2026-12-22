@@ -143,7 +143,7 @@ labels = {
     "downloads_note":"يبدأ التثبيت عبر مثبت النظام وتظهر حالته في إشعارات البلايستيشن",
     "action_app":"تنزيل وتثبيت التطبيق", "action_base":"تنزيل وتثبيت اللعبة الأساسية",
     "action_update":"تنزيل وتثبيت تحديث اللعبة", "action_dlc":"تنزيل وتثبيت الإضافات",
-    "available":"الرابط متوفر", "not_listed":"لا يوجد رابط",
+    "available":"الرابط متوفر", "not_listed":"لا يوجد رابط", "card_details":"× عرض التفاصيل",
     "footer_select":"× تحديد", "footer_back":"○ رجوع", "footer_tabs":"L1 / R1 الأقسام", "status_ready":"جاهز", "status_downloading":"جارٍ التنزيل", "status_downloaded":"اكتمل التنزيل", "status_failed":"تعذر إكمال العملية", "status_installing":"بدأ التثبيت عبر النظام", "status_unavailable":"لا يوجد رابط تنزيل", "status_busy":"يوجد تنزيل جارٍ بالفعل",
 }
 # Compact, consistently weighted values used by the three horizontal settings cards.
@@ -194,6 +194,12 @@ for item in items:
     ])
     save_text("AR_" + item_id + "_title", title, 900, 72, 36, 1, "bold")
     save_text("AR_" + item_id + "_cardtitle", title, 300, 90, 32, 2, "semibold")
+    card_info = "   •   ".join([
+        "الإصدار " + str(item.get("version", "—")),
+        "الحجم " + str(item.get("size", "—")),
+        "التصنيف " + str(item.get("category", "—")),
+    ])
+    save_text("AR_" + item_id + "_cardinfo", card_info, 300, 220, 22, 4, "regular")
     save_text("AR_" + item_id + "_info", info, 900, 150, 25, 3, "regular")
     save_text("AR_" + item_id + "_description", description, 900, 150, 25, 3, "regular")
 print("Arabic bitmap assets generated for", len(items), "catalogue entries")
