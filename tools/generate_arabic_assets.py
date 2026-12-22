@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build compact, pre-shaped Arabic text bitmaps for the native SDL2 PS4 UI."""
 import glob, json, os, sys, hashlib
-import arabic_reshaper
+from arabic_reshaper import ArabicReshaper
 from bidi.algorithm import get_display
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance
 
@@ -11,47 +11,91 @@ source_path, output_dir = sys.argv[1], sys.argv[2]
 os.makedirs(output_dir, exist_ok=True)
 with open(source_path, encoding="utf-8") as stream:
     catalogue = json.load(stream)
-font_candidates = (
-    glob.glob("/usr/share/fonts/**/*NotoSansArabic-Bold.ttf", recursive=True)
-    + glob.glob("/usr/share/fonts/**/*NotoSansArabic-SemiBold.ttf", recursive=True)
-    + glob.glob("/usr/share/fonts/**/*NotoSansArabic-Regular.ttf", recursive=True)
-    + glob.glob("/usr/share/fonts/**/*NotoNaskhArabic-Regular.ttf", recursive=True)
-    + glob.glob("/usr/share/fonts/**/*DejaVuSans.ttf", recursive=True)
-)
-if not font_candidates:
+# Prefer the Noto Sans Arabic regular/medium family for UI copy.  Bold is
+# reserved for headings so the interface does not mix arbitrary font weights.
+font_files = glob.glob("/usr/share/fonts/**/*NotoSansArabic-*.ttf", recursive=True)
+font_files += glob.glob("/usr/share/fonts/**/*NotoNaskhArabic-*.ttf", recursive=True)
+font_files += glob.glob("/usr/share/fonts/**/*DejaVuSans.ttf", recursive=True)
+
+def find_font(*names):
+    for name in names:
+        for path in font_files:
+            if os.path.basename(path).lower() == name.lower():
+                return path
+    return None
+
+regular_font = find_font("NotoSansArabic-Regular.ttf", "NotoNaskhArabic-Regular.ttf", "DejaVuSans.ttf")
+if not regular_font:
     raise SystemExit("No Arabic-capable font found; install fonts-noto-core")
-font_path = font_candidates[0]
+medium_font = find_font("NotoSansArabic-Medium.ttf", "NotoSansArabic-SemiBold.ttf") or regular_font
+semibold_font = find_font("NotoSansArabic-SemiBold.ttf", "NotoSansArabic-Bold.ttf") or medium_font
+bold_font = find_font("NotoSansArabic-Bold.ttf") or semibold_font
+
+# Keep tashkeel and correctly position marks when the text is reshaped.
+reshaper = ArabicReshaper(configuration={
+    "delete_harakat": False,
+    "shift_harakat_position": True,
+    "support_ligatures": True,
+})
+
+def font_for(size, weight="regular"):
+    paths = {"regular": regular_font, "medium": medium_font,
+             "semibold": semibold_font, "bold": bold_font}
+    return ImageFont.truetype(paths.get(weight, regular_font), size)
 
 def shaped(text):
     text = str(text or "").strip()
-    return get_display(arabic_reshaper.reshape(text)) if text else ""
+    return get_display(reshaper.reshape(text)) if text else ""
+
+def text_width(text, font):
+    return font.getlength(shaped(text))
+
+def fit_ellipsis(text, font, max_width):
+    text = str(text or "")
+    suffix = "…"
+    while text and text_width(text + suffix, font) > max_width:
+        text = text[:-1]
+    return (text + suffix) if text else suffix
 
 def wrapped(text, font, max_width, max_lines):
-    words = str(text or "").split()
-    lines, current = [], ""
+    # Preserve intentional paragraphs while wrapping on word boundaries.
+    words = str(text or "").replace("\\r", "").split()
+    lines, current, overflow = [], "", False
     for word in words:
         candidate = (current + " " + word).strip()
-        if current and font.getlength(shaped(candidate)) > max_width:
+        if current and text_width(candidate, font) > max_width:
             lines.append(current)
             current = word
             if len(lines) >= max_lines:
+                overflow = True
                 break
         else:
             current = candidate
     if current and len(lines) < max_lines:
         lines.append(current)
-    return lines
+    elif current:
+        overflow = True
+    if overflow and lines:
+        lines[-1] = fit_ellipsis(lines[-1], font, max_width)
+    # A single unbroken title must never be allowed to paint outside its box.
+    return [fit_ellipsis(line, font, max_width) if text_width(line, font) > max_width else line
+            for line in lines[:max_lines]]
 
-def save_text(name, text, width, height, size, max_lines=1):
+def save_text(name, text, width, height, size, max_lines=1, weight="regular"):
     image = Image.new("RGB", (width, height), (0, 0, 0))
     draw = ImageDraw.Draw(image)
-    font = ImageFont.truetype(font_path, size)
+    font = font_for(size, weight)
     lines = wrapped(text, font, width - 28, max_lines)
-    line_height = size + 9
-    y = max(4, (height - len(lines) * line_height) // 2)
+    line_height = max(size + 8, int(size * 1.32))
+    total_height = len(lines) * line_height
+    center_y = (height - total_height) / 2 + line_height / 2
     for line in lines:
-        draw.text((width - 14, y), shaped(line), font=font, fill=(255, 255, 255), anchor="ra")
-        y += line_height
+        rendered = shaped(line)
+        bounds = font.getbbox(rendered, anchor="ra")
+        anchor_y = center_y - (bounds[1] + bounds[3]) / 2
+        draw.text((width - 14, anchor_y), rendered, font=font,
+                  fill=(255, 255, 255), anchor="ra", stroke_width=0)
+        center_y += line_height
     image.save(os.path.join(output_dir, name + ".bmp"), format="BMP")
 
 
@@ -75,8 +119,8 @@ def make_fallback_poster(item, item_id):
     od.line((0, 275, 256, 145), fill=(accent[0], accent[1], accent[2], 180), width=3)
     image = Image.alpha_composite(image.convert("RGBA"), overlay).convert("RGB")
     draw = ImageDraw.Draw(image)
-    title_font = ImageFont.truetype(font_path, 20)
-    small_font = ImageFont.truetype(font_path, 12)
+    title_font = font_for(20, "semibold")
+    small_font = font_for(12, "regular")
     title_ar = item.get("title_ar") or item.get("title_en") or item_id
     title_lines = wrapped(title_ar, title_font, 226, 4)
     y = 220 if len(title_lines) <= 2 else 190
@@ -137,8 +181,8 @@ for item in items:
         "التصنيف " + str(item.get("category", "—")),
         "العمر " + str(item.get("age_rating", "—")),
     ])
-    save_text("AR_" + item_id + "_title", title, 900, 72, 36, 1)
-    save_text("AR_" + item_id + "_cardtitle", title, 300, 90, 32, 2)
-    save_text("AR_" + item_id + "_info", info, 900, 150, 25, 3)
-    save_text("AR_" + item_id + "_description", description, 900, 150, 25, 3)
+    save_text("AR_" + item_id + "_title", title, 900, 72, 36, 1, "bold")
+    save_text("AR_" + item_id + "_cardtitle", title, 300, 90, 32, 2, "semibold")
+    save_text("AR_" + item_id + "_info", info, 900, 150, 25, 3, "regular")
+    save_text("AR_" + item_id + "_description", description, 900, 150, 25, 3, "regular")
 print("Arabic bitmap assets generated for", len(items), "catalogue entries")
