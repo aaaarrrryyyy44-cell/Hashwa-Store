@@ -212,6 +212,107 @@ static bool HttpDownloadFile(const std::string& url, const std::string& output_p
     return success;
 }
 
+static std::string ExtractHtmlAttribute(const std::string& tag, const std::string& attribute) {
+    const std::string lower = LowerAscii(tag);
+    size_t pos = 0;
+    while ((pos = lower.find(attribute, pos)) != std::string::npos) {
+        size_t cursor = pos + attribute.size();
+        while (cursor < tag.size() && std::isspace(static_cast<unsigned char>(tag[cursor]))) ++cursor;
+        if (cursor >= tag.size() || tag[cursor] != '=') { pos = cursor; continue; }
+        ++cursor;
+        while (cursor < tag.size() && std::isspace(static_cast<unsigned char>(tag[cursor]))) ++cursor;
+        if (cursor >= tag.size() || (tag[cursor] != '"' && tag[cursor] != '\\'')) return std::string();
+        const char quote = tag[cursor++];
+        const size_t end = tag.find(quote, cursor);
+        return end == std::string::npos ? std::string() : tag.substr(cursor, end - cursor);
+    }
+    return std::string();
+}
+
+static std::string ExtractHtmlInputValue(const std::string& html, const std::string& name) {
+    size_t pos = 0;
+    while ((pos = html.find("<input", pos)) != std::string::npos) {
+        const size_t end = html.find('>', pos);
+        if (end == std::string::npos) break;
+        const std::string tag = html.substr(pos, end - pos + 1);
+        if (LowerAscii(ExtractHtmlAttribute(tag, "name")) == LowerAscii(name))
+            return ExtractHtmlAttribute(tag, "value");
+        pos = end + 1;
+    }
+    return std::string();
+}
+
+static std::string GetUrlQueryValue(const std::string& url, const std::string& name) {
+    const size_t query_start = url.find('?');
+    if (query_start == std::string::npos) return std::string();
+    size_t pos = query_start + 1;
+    while (pos <= url.size()) {
+        const size_t end = url.find('&', pos);
+        const std::string pair = url.substr(pos, end == std::string::npos ? std::string::npos : end - pos);
+        const size_t equals = pair.find('=');
+        if (equals != std::string::npos && pair.substr(0, equals) == name)
+            return pair.substr(equals + 1);
+        if (end == std::string::npos) break;
+        pos = end + 1;
+    }
+    return std::string();
+}
+
+static std::string EncodeUrlQueryValue(const std::string& value) {
+    static const char hex[] = "0123456789ABCDEF";
+    std::string encoded;
+    for (unsigned char ch : value) {
+        if (std::isalnum(ch) || ch == '-' || ch == '_' || ch == '.' || ch == '~') {
+            encoded.push_back(static_cast<char>(ch));
+        } else {
+            encoded.push_back('%');
+            encoded.push_back(hex[ch >> 4]);
+            encoded.push_back(hex[ch & 0x0f]);
+        }
+    }
+    return encoded;
+}
+
+// Google Drive may return an HTML virus-scan confirmation page before the real PKG.
+// Extract its hidden confirm/uuid fields and retry the same download as a direct file.
+static std::string BuildGoogleDriveConfirmationUrl(const std::string& original_url,
+                                                    const std::string& html) {
+    if (original_url.find("drive.google.com") == std::string::npos &&
+        original_url.find("drive.usercontent.google.com") == std::string::npos)
+        return std::string();
+    const std::string file_id = GetUrlQueryValue(original_url, "id");
+    std::string confirm = ExtractHtmlInputValue(html, "confirm");
+    std::string uuid = ExtractHtmlInputValue(html, "uuid");
+    if (confirm.empty()) {
+        const size_t marker = html.find("confirm=");
+        if (marker != std::string::npos) {
+            const size_t start = marker + 8;
+            size_t end = start;
+            while (end < html.size() && html[end] != '&' && html[end] != '"' &&
+                   html[end] != '\\'' && html[end] != '<') ++end;
+            confirm = html.substr(start, end - start);
+            const std::string amp = "&amp;";
+            if (confirm.size() >= 4 && confirm.compare(confirm.size() - 4, 4, amp) == 0)
+                confirm.resize(confirm.size() - 4);
+        }
+    }
+    if (file_id.empty() || confirm.empty()) return std::string();
+    std::string confirmed = "https://drive.usercontent.google.com/download?id=" +
+        EncodeUrlQueryValue(file_id) + "&export=download&confirm=" + EncodeUrlQueryValue(confirm);
+    if (!uuid.empty()) confirmed += "&uuid=" + EncodeUrlQueryValue(uuid);
+    return confirmed;
+}
+
+static bool IsValidPkgFile(const std::string& path) {
+    struct stat info = {};
+    if (stat(path.c_str(), &info) != 0 || info.st_size < 0x438) return false;
+    std::ifstream file(path.c_str(), std::ios::binary);
+    unsigned char magic[4] = {};
+    file.read(reinterpret_cast<char*>(magic), sizeof(magic));
+    return file.gcount() == 4 && magic[0] == 0x7f && magic[1] == 0x43 &&
+           magic[2] == 0x4e && magic[3] == 0x54;
+}
+
 // Download to a temporary path, validate the PS4 PKG signature, then atomically publish it.
 // A failed or interrupted transfer must never leave a partial .pkg that looks installable.
 bool DownloadPkgFile(const std::string& url, const std::string& output_path, const std::string& display_name) {
@@ -221,16 +322,24 @@ bool DownloadPkgFile(const std::string& url, const std::string& output_path, con
         remove(temporary_path.c_str());
         return false;
     }
-    struct stat info = {};
-    if (stat(temporary_path.c_str(), &info) != 0 || info.st_size < 0x1000) {
+
+    if (!IsValidPkgFile(temporary_path)) {
+        std::ifstream response_file(temporary_path.c_str(), std::ios::binary);
+        std::string response_html;
+        if (response_file.is_open()) {
+            response_html.resize(2 * 1024 * 1024);
+            response_file.read(&response_html[0], static_cast<std::streamsize>(response_html.size()));
+            response_html.resize(static_cast<size_t>(response_file.gcount()));
+        }
+        const std::string confirmed_url = BuildGoogleDriveConfirmationUrl(url, response_html);
         remove(temporary_path.c_str());
-        return false;
+        if (confirmed_url.empty() || !HttpDownloadFile(confirmed_url, temporary_path, display_name)) {
+            remove(temporary_path.c_str());
+            return false;
+        }
     }
-    std::ifstream header_file(temporary_path.c_str(), std::ios::binary);
-    unsigned char magic[4] = {};
-    header_file.read(reinterpret_cast<char*>(magic), sizeof(magic));
-    if (header_file.gcount() != 4 || magic[0] != 0x7f || magic[1] != 0x43 ||
-        magic[2] != 0x4e || magic[3] != 0x54) {
+
+    if (!IsValidPkgFile(temporary_path)) {
         remove(temporary_path.c_str());
         return false;
     }
