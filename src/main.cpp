@@ -57,6 +57,8 @@ int sceBgftServiceDownloadStartTask(int taskId);
 static SDL_AudioDeviceID g_ui_audio = 0;
 static void PlayUiTone(int frequency = 720, int duration_ms = 38) {
     if (!g_ui_audio) return;
+    // Do not accumulate delayed sounds during held-direction repeats.
+    if (SDL_GetQueuedAudioSize(g_ui_audio) > 2205) SDL_ClearQueuedAudio(g_ui_audio);
     const int sample_rate = 22050;
     const int samples = sample_rate * duration_ms / 1000;
     std::vector<Sint16> pcm(samples);
@@ -833,8 +835,8 @@ int main(int argc, char* argv[]) {
                             pad_direction_started[direction_slot] = now;
                             pad_direction_last_repeat[direction_slot] = now;
                         } else if (pressed && pad_direction_started[direction_slot] &&
-                                   now - pad_direction_started[direction_slot] >= 230 &&
-                                   now - pad_direction_last_repeat[direction_slot] >= 85) {
+                                   now - pad_direction_started[direction_slot] >= 180 &&
+                                   now - pad_direction_last_repeat[direction_slot] >= 65) {
                             emit = true;
                             pad_direction_last_repeat[direction_slot] = now;
                         } else if (!pressed) {
