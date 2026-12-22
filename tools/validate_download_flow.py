@@ -15,6 +15,11 @@ checks = {
         "magic[0] != 0x7f", "magic[1] != 0x43", "magic[2] != 0x4e", "magic[3] != 0x54"
     )),
     "atomic final-file rename": "std::rename(temporary_path.c_str(), output_path.c_str())" in source,
+    "Google Drive confirmation parser": all(x in source for x in (
+        "BuildGoogleDriveConfirmationUrl", 'ExtractHtmlInputValue(html, "confirm")',
+        'ExtractHtmlInputValue(html, "uuid")'
+    )),
+    "Google Drive confirmation retry": "HttpDownloadFile(confirmed_url, temporary_path, display_name)" in source,
     "preserve previous valid PKG after failed redownload": (
         "static void* DownloadInstallWorker" in source and
         "static bool StartDownloadAndInstall" in source and
