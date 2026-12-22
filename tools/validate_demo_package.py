@@ -30,6 +30,7 @@ match = re.search(r"[?&]id=([^&]+)", url)
 file_id = match.group(1) if match else ""
 cookies = http.cookiejar.CookieJar()
 opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cookies))
+plain_opener = urllib.request.build_opener()
 headers = {"User-Agent": "Mozilla/5.0 HashwaStore-PKG-Validator/1.0"}
 attempts = [url]
 if file_id:
@@ -79,10 +80,19 @@ for attempt in attempts:
             if uuid:
                 query["uuid"] = uuid
             confirmed = "https://drive.usercontent.google.com/download?" + urllib.parse.urlencode(query)
+            request = urllib.request.Request(confirmed, headers=headers)
+            candidate = plain_opener.open(request, timeout=90)
+            if candidate.read(4) == b"\x7fCNT":
+                candidate.close()
+                response = plain_opener.open(urllib.request.Request(confirmed, headers=headers), timeout=90)
+                print("Google Drive confirmation works without cookies")
+                break
+            candidate.close()
             candidate = opener.open(urllib.request.Request(confirmed, headers=headers), timeout=90)
             if candidate.read(4) == b"\x7fCNT":
                 candidate.close()
                 response = opener.open(urllib.request.Request(confirmed, headers=headers), timeout=90)
+                print("Google Drive confirmation requires cookies")
                 break
             candidate.close()
     except Exception as exc:
