@@ -15,6 +15,11 @@ checks = {
         "magic[0] != 0x7f", "magic[1] != 0x43", "magic[2] != 0x4e", "magic[3] != 0x54"
     )),
     "atomic final-file rename": "std::rename(temporary_path.c_str(), output_path.c_str())" in source,
+    "preserve previous valid PKG after failed redownload": (
+        "static void* DownloadInstallWorker" in source and
+        "static bool StartDownloadAndInstall" in source and
+        "remove(task->path.c_str())" not in source.split("static void* DownloadInstallWorker", 1)[1].split("static bool StartDownloadAndInstall", 1)[0]
+    ),
     "PKG content ID read from header": "seekg(0x40, std::ios::beg)" in source,
     "BGFT content ID populated": "params.param.id = content_id.c_str()" in source,
     "BGFT local install option": "params.param.option = 0x8" in source,
