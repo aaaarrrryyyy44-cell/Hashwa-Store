@@ -45,7 +45,8 @@ for attempt in attempts:
         candidate = opener.open(urllib.request.Request(attempt, headers=headers), timeout=90)
         prefix = candidate.read(4)
         if prefix == b"\x7fCNT":
-            response = candidate
+            candidate.close()
+            response = opener.open(urllib.request.Request(attempt, headers=headers), timeout=90)
             break
 
         body = prefix + candidate.read(2 * 1024 * 1024)
