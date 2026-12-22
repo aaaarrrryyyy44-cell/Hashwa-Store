@@ -308,6 +308,8 @@ struct DownloadTaskData {
 };
 static pthread_mutex_t g_download_mutex = PTHREAD_MUTEX_INITIALIZER;
 static bool g_download_active = false;
+static pthread_t g_download_thread;
+static bool g_download_thread_valid = false;
 static std::string g_download_status = "Ready";
 
 static void SetDownloadStatus(const std::string& status) {
@@ -358,6 +360,23 @@ static void* DownloadInstallWorker(void* opaque) {
 }
 
 static bool StartDownloadAndInstall(const std::string& url, const std::string& path, const std::string& title) {
+    // Reap the previous completed worker before replacing its pthread handle.
+    pthread_t previous_thread;
+    bool join_previous = false;
+    pthread_mutex_lock(&g_download_mutex);
+    if (g_download_active) {
+        g_download_status = "A download is already running";
+        pthread_mutex_unlock(&g_download_mutex);
+        return false;
+    }
+    if (g_download_thread_valid) {
+        previous_thread = g_download_thread;
+        g_download_thread_valid = false;
+        join_previous = true;
+    }
+    pthread_mutex_unlock(&g_download_mutex);
+    if (join_previous) pthread_join(previous_thread, nullptr);
+
     pthread_mutex_lock(&g_download_mutex);
     if (g_download_active) {
         g_download_status = "A download is already running";
@@ -379,7 +398,10 @@ static bool StartDownloadAndInstall(const std::string& url, const std::string& p
         pthread_mutex_unlock(&g_download_mutex);
         return false;
     }
-    pthread_detach(thread);
+    pthread_mutex_lock(&g_download_mutex);
+    g_download_thread = thread;
+    g_download_thread_valid = true;
+    pthread_mutex_unlock(&g_download_mutex);
     return true;
 }
 
@@ -831,6 +853,19 @@ int main(int argc, char* argv[]) {
         SDL_RenderPresent(renderer);
         SDL_Delay(1); // Yield a tiny slice to the system without adding visible input latency.
     }
+
+    // Wait for the background transfer/installer hand-off before tearing down
+    // the shared HTTP and network services it may still be using.
+    pthread_t download_thread_to_join;
+    bool join_download_thread = false;
+    pthread_mutex_lock(&g_download_mutex);
+    if (g_download_thread_valid) {
+        download_thread_to_join = g_download_thread;
+        g_download_thread_valid = false;
+        join_download_thread = true;
+    }
+    pthread_mutex_unlock(&g_download_mutex);
+    if (join_download_thread) pthread_join(download_thread_to_join, nullptr);
 
     // تنظيف الموارد عند الإغلاق
     settings.Save();
