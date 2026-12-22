@@ -64,7 +64,7 @@ jobs:
                   print(result)
           PY
           python3 tools/validate_catalog.py server/games.json
-          python3 tools/validate_package_identity.py src/config.h .github/workflows/build_pkg.yml
+          python3 tools/validate_package_identity.py src/config.h .github/workflows/build_pkg.yml server/version.json
           python3 -m venv /tmp/arabic-env
           /tmp/arabic-env/bin/pip install --disable-pip-version-check pillow arabic-reshaper python-bidi
           /tmp/arabic-env/bin/python tools/generate_arabic_assets.py server/games.json build/assets
@@ -136,7 +136,7 @@ jobs:
           /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo TITLE --type Utf8 --maxsize 128 --value "Hashwa Store"
           /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo CONTENT_ID --type Utf8 --maxsize 48 --value "IV0000-HSHW00001_00-HASHWASTORE00001"
           /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo CATEGORY --type Utf8 --maxsize 4 --value "gd"
-          /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo APP_VER --type Utf8 --maxsize 8 --value "01.04"
+          /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo APP_VER --type Utf8 --maxsize 8 --value "01.05"
           /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo VERSION --type Utf8 --maxsize 8 --value "01.04"
           CREATE_GP4=$(find /opt/oo -type f -path "*/bin/linux/create-gp4" | head -n 1)
           test -n "$CREATE_GP4" || { echo "OpenOrbis create-gp4 tool not found"; exit 1; }
