@@ -141,6 +141,10 @@ static bool InitializeNetwork() {
     set_auto_redirect(g_http_template, 1);
     sceHttpSetConnectTimeOut(g_http_template, 20000000);
     sceHttpSetSendTimeOut(g_http_template, 30000000);
+    // The OpenOrbis header leaves this export unprototyped; bind its documented ABI explicitly.
+    using HttpSetRecvTimeOutFn = int32_t (*)(int32_t, uint32_t);
+    const auto set_recv_timeout = reinterpret_cast<HttpSetRecvTimeOutFn>(&sceHttpSetRecvTimeOut);
+    set_recv_timeout(g_http_template, 30000000);
     return true;
 }
 
