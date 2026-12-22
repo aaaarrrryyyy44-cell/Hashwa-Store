@@ -476,28 +476,46 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
     } else if (ui.current_tab == 3) {
         DrawRect(renderer,120,178,SCREEN_WIDTH-240,650,{8,14,27,238},true);
         DrawRect(renderer,120,178,SCREEN_WIDTH-240,650,{0,190,255,95},false);
-        DrawText(renderer,170,220,"SYSTEM SETTINGS",4,{250,252,255,255});
-        DrawText(renderer,170,282,"Use the D-pad to select and adjust each option.",2,{145,185,220,255});
-        // Horizontal settings cards: both configurable options stay on one row.
-        const int card_y=390, card_h=230, card_gap=28;
-        const int card_x[2]={170, 170 + (SCREEN_WIDTH-340-card_gap)/2 + card_gap};
-        const int card_w=(SCREEN_WIDTH-340-card_gap)/2;
-        const std::string values[2]={
-            cover_size==COVER_SMALL?"SMALL":(cover_size==COVER_LARGE?"LARGE":"MEDIUM"),
-            theme.name_en
+        if (lang == LANG_AR) {
+            DrawArabicAsset(renderer,"ui_settings_title",170,205,650,64);
+        } else {
+            DrawText(renderer,170,220,"SYSTEM SETTINGS",4,{250,252,255,255});
+            DrawText(renderer,170,282,"Use the D-pad to select and adjust each option.",2,{145,185,220,255});
+        }
+        // Three equally sized horizontal cards: cover size, accent theme, and language.
+        const int card_y=390, card_h=230, card_gap=24, card_start=150;
+        const int card_w=(SCREEN_WIDTH-300-card_gap*2)/3;
+        const int card_x[3]={card_start,card_start+card_w+card_gap,card_start+2*(card_w+card_gap)};
+        const char* labels_en[3]={"GAME COVER SIZE","ACCENT COLOR THEME","INTERFACE LANGUAGE"};
+        const std::string cover_value=cover_size==COVER_SMALL?"SMALL":(cover_size==COVER_LARGE?"LARGE":"MEDIUM");
+        const std::string theme_value=theme.name_en;
+        const std::string language_value=settings.current_lang==LANG_AR?"ARABIC":"ENGLISH";
+        const std::string values_en[3]={cover_value,theme_value,language_value};
+        const char* labels_ar[3]={"ui_settings_cover","ui_settings_theme","ui_settings_language"};
+        const char* values_ar[3]={
+            cover_size==COVER_SMALL?"ui_value_cover_small":(cover_size==COVER_LARGE?"ui_value_cover_large":"ui_value_cover_medium"),
+            settings.theme_index==0?"ui_value_theme_0":(settings.theme_index==1?"ui_value_theme_1":(settings.theme_index==2?"ui_value_theme_2":(settings.theme_index==3?"ui_value_theme_3":"ui_value_theme_4"))),
+            settings.current_lang==LANG_AR?"ui_value_language_ar":"ui_value_language_en"
         };
-        const char* labels[2]={"GAME COVER SIZE","ACCENT COLOR THEME"};
-        for(int i=0;i<2;++i){
+        for(int i=0;i<3;++i){
             const bool active=ui.selected_setting_idx==i;
             DrawRect(renderer,card_x[i],card_y,card_w,card_h,active?SDL_Color{18,55,88,245}:SDL_Color{255,255,255,12},true);
             DrawRect(renderer,card_x[i],card_y,card_w,card_h,active?SDL_Color{theme.primary.r,theme.primary.g,theme.primary.b,220}:SDL_Color{255,255,255,38},false);
-            DrawText(renderer,card_x[i]+30,card_y+34,labels[i],3,{235,242,252,255});
-            DrawText(renderer,card_x[i]+30,card_y+88,"LEFT / RIGHT TO CHANGE",2,{135,185,220,255});
-            DrawText(renderer,card_x[i]+30,card_y+150,"< "+values[i]+" >",4,active?SDL_Color{90,225,255,255}:SDL_Color{220,230,245,255});
+            if(lang==LANG_AR) {
+                DrawArabicAsset(renderer,labels_ar[i],card_x[i]+24,card_y+28,card_w-48,60);
+                DrawArabicAsset(renderer,values_ar[i],card_x[i]+24,card_y+126,card_w-48,68);
+            } else {
+                DrawText(renderer,card_x[i]+24,card_y+34,labels_en[i],2,{235,242,252,255});
+                DrawText(renderer,card_x[i]+24,card_y+88,"LEFT / RIGHT TO CHANGE",1,{135,185,220,255});
+                DrawText(renderer,card_x[i]+24,card_y+150,"< "+values_en[i]+" >",3,active?SDL_Color{90,225,255,255}:SDL_Color{220,230,245,255});
+            }
             if(active) DrawNeonGlow(renderer,card_x[i],card_y,card_w,card_h,SDL_Color{0,205,255,220},SDL_Color{120,90,245,180});
         }
-        DrawText(renderer,170,680,"UP / DOWN: FOCUS CARD     LEFT / RIGHT: CHANGE VALUE",2,{160,195,225,255});
-        DrawText(renderer,170,730,"L1 / R1: SWITCH PAGE     SETTINGS ARE SAVED AUTOMATICALLY",2,{160,195,225,255});
+        if(lang==LANG_AR) DrawArabicAsset(renderer,"ui_settings_controls",170,680,1450,72);
+        else {
+            DrawText(renderer,170,680,"UP / DOWN: FOCUS CARD     LEFT / RIGHT: CHANGE VALUE",2,{160,195,225,255});
+            DrawText(renderer,170,730,"L1 / R1: SWITCH PAGE     SETTINGS ARE SAVED AUTOMATICALLY",2,{160,195,225,255});
+        }
     }
 
     if (ui.show_game_modal) {
