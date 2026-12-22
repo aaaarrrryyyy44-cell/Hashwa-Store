@@ -221,7 +221,7 @@ static std::string ExtractHtmlAttribute(const std::string& tag, const std::strin
         if (cursor >= tag.size() || tag[cursor] != '=') { pos = cursor; continue; }
         ++cursor;
         while (cursor < tag.size() && std::isspace(static_cast<unsigned char>(tag[cursor]))) ++cursor;
-        if (cursor >= tag.size() || (tag[cursor] != '"' && tag[cursor] != '\\'')) return std::string();
+        if (cursor >= tag.size() || (tag[cursor] != 34 && tag[cursor] != 39)) return std::string();
         const char quote = tag[cursor++];
         const size_t end = tag.find(quote, cursor);
         return end == std::string::npos ? std::string() : tag.substr(cursor, end - cursor);
@@ -288,8 +288,8 @@ static std::string BuildGoogleDriveConfirmationUrl(const std::string& original_u
         if (marker != std::string::npos) {
             const size_t start = marker + 8;
             size_t end = start;
-            while (end < html.size() && html[end] != '&' && html[end] != '"' &&
-                   html[end] != '\\'' && html[end] != '<') ++end;
+            while (end < html.size() && html[end] != '&' && html[end] != 34 &&
+                   html[end] != 39 && html[end] != '<') ++end;
             confirm = html.substr(start, end - start);
             const std::string amp = "&amp;";
             if (confirm.size() >= 4 && confirm.compare(confirm.size() - 4, 4, amp) == 0)
