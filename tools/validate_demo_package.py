@@ -92,10 +92,10 @@ if response is None:
     raise SystemExit("Demo package validation: FreeSki URL did not return a PS4 PKG: " + last_diagnostic)
 
 header = response.read(0x438)
-if len(header) != 0x438 or header[:4] != b"\\x7fCNT":
+if len(header) != 0x438 or header[:4] != b"\x7fCNT":
     response.close()
     raise SystemExit("Demo package validation: invalid or truncated PS4 PKG header")
-content_id = header[0x40:0x64].decode("ascii", errors="strict").rstrip("\\x00")
+content_id = header[0x40:0x64].decode("ascii", errors="strict").rstrip("\x00")
 expected_content_id = "IV0000-FSKI00001_00-FREESKI000000001"
 if content_id != expected_content_id:
     response.close()
