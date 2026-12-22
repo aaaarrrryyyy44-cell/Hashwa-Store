@@ -1,7 +1,7 @@
 {
-  "latest_version": "1.0.0",
-  "version_code": 1,
-  "changelog_ar": "إصدار جديد مستقل بمعرّف تطبيق منفصل، مع تحسين الخطوط العربية والاحتفاظ باللغة المختارة ورفع موثوقية تحديث الكتالوج.",
-  "changelog_en": "New standalone app identity with improved Arabic typography, language persistence and safer catalogue refresh.",
+  "latest_version": "1.3.0",
+  "version_code": 5,
+  "changelog_ar": "إصدار مستقل جديد بمعرّف تطبيق منفصل HSHW00002، وتحسينات الخطوط العربية وحفظ اللغة وموثوقية تحديث الكتالوج والتنزيلات.",
+  "changelog_en": "New standalone app identity HSHW00002 with Arabic typography, language persistence, safer catalogue refresh and download reliability improvements.",
   "download_page": "https://github.com/aaaarrrryyyy44-cell/Hashwa-Store/actions"
 }
