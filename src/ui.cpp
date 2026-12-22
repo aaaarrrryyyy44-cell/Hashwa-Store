@@ -327,15 +327,22 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
         if(lang==LANG_AR) DrawArabicAsset(renderer,game.id+"_cardtitle",info_x,y+18,info_w,44);
         else DrawText(renderer,info_x,y+24,game.title_en.substr(0,12),2,{250,252,255,255});
         DrawRect(renderer,info_x,y+68,info_w,1,{255,255,255,40},true);
-        DrawText(renderer,info_x,y+84,"ID "+game.id.substr(0,15),1,{130,185,220,255});
-        DrawText(renderer,info_x,y+108,"VERSION "+game.version.substr(0,10),1,{190,205,225,255});
-        DrawText(renderer,info_x,y+132,"SIZE "+game.size.substr(0,12),1,{190,205,225,255});
-        DrawText(renderer,info_x,y+156,game.category.substr(0,17),1,{150,190,220,255});
-        const bool available=!game.base_pkg.empty();
+        if(lang==LANG_AR) {
+            DrawArabicAsset(renderer,game.id+"_cardinfo",info_x,y+76,info_w,132);
+        } else {
+            DrawText(renderer,info_x,y+84,"ID "+game.id.substr(0,15),1,{130,185,220,255});
+            DrawText(renderer,info_x,y+108,"VERSION "+game.version.substr(0,10),1,{190,205,225,255});
+            DrawText(renderer,info_x,y+132,"SIZE "+game.size.substr(0,12),1,{190,205,225,255});
+            DrawText(renderer,info_x,y+156,game.category.substr(0,17),1,{150,190,220,255});
+        }
+        const bool available=!game.base_pkg.empty() || !game.update_pkg.empty() ||
+            std::any_of(game.dlcs.begin(),game.dlcs.end(),[](const DlcItem& dlc){return !dlc.url.empty();});
         DrawRect(renderer,x+14,y+220,card_w-28,1,{255,255,255,32},true);
         DrawRect(renderer,x+16,y+238,9,9,available?SDL_Color{16,185,129,245}:SDL_Color{110,120,140,200},true);
-        DrawText(renderer,x+34,y+235,available?"PACKAGE AVAILABLE":"INFO ONLY",1,available?SDL_Color{120,235,190,255}:SDL_Color{155,165,180,255});
-        DrawText(renderer,x+16,y+274,"CROSS  VIEW DETAILS",1,{135,175,210,255});
+        if(lang==LANG_AR) DrawArabicAsset(renderer,available?"ui_available":"ui_not_listed",x+34,y+226,card_w-58,34);
+        else DrawText(renderer,x+34,y+235,available?"PACKAGE AVAILABLE":"INFO ONLY",1,available?SDL_Color{120,235,190,255}:SDL_Color{155,165,180,255});
+        if(lang==LANG_AR) DrawArabicAsset(renderer,"ui_card_details",x+16,y+263,card_w-32,34);
+        else DrawText(renderer,x+16,y+274,"CROSS  VIEW DETAILS",1,{135,175,210,255});
         if(selected){
             const Uint8 pulse=static_cast<Uint8>(185+(std::sin(tick*0.006)+1.0)*35.0);
             DrawNeonGlow(renderer,x,y,card_w,card_h,SDL_Color{theme.primary.r,theme.primary.g,theme.primary.b,pulse},SDL_Color{115,90,245,230});
