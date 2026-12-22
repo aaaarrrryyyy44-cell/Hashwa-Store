@@ -928,9 +928,9 @@ int main(int argc, char* argv[]) {
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
                         if (ui.show_game_modal) {
-                            if (ui.modal_option_idx >= 2) ui.modal_option_idx = (ui.modal_option_idx + 1 < ModalOptionCount(active_items, ui.selected_game_idx)) ? ui.modal_option_idx + 1 : 2;
+                            ui.modal_option_idx = std::min(ui.modal_option_idx + 1, ModalOptionCount(active_items, ui.selected_game_idx) - 1);
                         }
-                        else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0 && (ui.selected_game_idx % 5) < 4 && ui.selected_game_idx + 1 < game_count) ++ui.selected_game_idx;
+                        else if ((ui.current_tab == 0 || ui.current_tab == 1) && ui.selected_game_idx + 1 < game_count) ++ui.selected_game_idx;
                         else if (ui.current_tab == 3) ui.selected_setting_idx = std::min(2, ui.selected_setting_idx + 1);
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_DOWN:
@@ -962,8 +962,8 @@ int main(int argc, char* argv[]) {
                     case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
                         if (ui.show_game_modal) {
                             const int option_count = ModalOptionCount(active_items, ui.selected_game_idx);
-                            if (ui.modal_option_idx >= 2) ui.modal_option_idx = (ui.modal_option_idx > 2) ? ui.modal_option_idx - 1 : option_count - 1;
-                        } else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0 && (ui.selected_game_idx % 5) > 0) --ui.selected_game_idx;
+                            ui.modal_option_idx = std::max(0, ui.modal_option_idx - 1);
+                        } else if ((ui.current_tab == 0 || ui.current_tab == 1) && ui.selected_game_idx > 0) --ui.selected_game_idx;
                         else if (ui.current_tab == 3) ui.selected_setting_idx = std::max(0, ui.selected_setting_idx - 1);
                         break;
                     case SDL_CONTROLLER_BUTTON_START:
