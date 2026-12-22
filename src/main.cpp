@@ -900,15 +900,26 @@ int main(int argc, char* argv[]) {
                     }
                     continue;
                 }
+                // A details dialog owns input until dismissed. Do not let tab,
+                // search or filter shortcuts change the item behind the dialog.
+                if (ui.show_game_modal &&
+                    event.cbutton.button != SDL_CONTROLLER_BUTTON_A &&
+                    event.cbutton.button != SDL_CONTROLLER_BUTTON_B &&
+                    event.cbutton.button != SDL_CONTROLLER_BUTTON_DPAD_LEFT &&
+                    event.cbutton.button != SDL_CONTROLLER_BUTTON_DPAD_RIGHT) {
+                    continue;
+                }
                 const std::vector<GameItem>& active_items = (ui.current_tab == 1) ? filtered_apps : filtered_games;
                 const int game_count = static_cast<int>(active_items.size());
                 switch (event.cbutton.button) {
                     case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:
                         ui.current_tab = (ui.current_tab > 0) ? ui.current_tab - 1 : 3;
+                        ui.selected_game_idx = 0;
                         ui.show_game_modal = false;
                         break;
                     case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:
                         ui.current_tab = (ui.current_tab < 3) ? ui.current_tab + 1 : 0;
+                        ui.selected_game_idx = 0;
                         ui.show_game_modal = false;
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
