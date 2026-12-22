@@ -10,6 +10,34 @@
 
 // Tiny built-in 5x7 font keeps the UI readable without adding an external SDL_ttf dependency.
 static void DrawText(SDL_Renderer* renderer, int x, int y, const std::string& value, int scale, SDL_Color color) {
+    // Smooth antialiased Latin glyphs, generated at build time.
+    static SDL_Texture* latin = nullptr;
+    static bool tried = false;
+    if (!tried) {
+        tried = true;
+        SDL_Surface* surface = SDL_LoadBMP("/app0/assets/UI_latin.bmp");
+        if (surface) {
+            SDL_SetColorKey(surface, SDL_TRUE, SDL_MapRGB(surface->format, 0, 0, 0));
+            latin = SDL_CreateTextureFromSurface(renderer, surface);
+            SDL_FreeSurface(surface);
+            if (latin) SDL_SetTextureBlendMode(latin, SDL_BLENDMODE_BLEND);
+        }
+    }
+    if (latin) {
+        SDL_SetTextureColorMod(latin, color.r, color.g, color.b);
+        SDL_SetTextureAlphaMod(latin, color.a);
+        int cursor = x;
+        for (unsigned char ch : value) {
+            if (ch < 32 || ch > 127) ch = '?';
+            const int idx = ch - 32;
+            SDL_Rect src = {(idx % 16) * 32, (idx / 16) * 48, 32, 48};
+            SDL_Rect dst = {cursor, y - scale, 6 * scale, 9 * scale};
+            SDL_RenderCopy(renderer, latin, &src, &dst);
+            cursor += 6 * scale;
+        }
+        return;
+    }
+
     static const std::map<char, std::array<const char*,7>> font = {
         {'A',{"01110","10001","10001","11111","10001","10001","10001"}},
         {'B',{"11110","10001","10001","11110","10001","10001","11110"}},
