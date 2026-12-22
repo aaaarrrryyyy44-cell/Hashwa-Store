@@ -64,6 +64,7 @@ jobs:
                   print(result)
           PY
           python3 tools/validate_catalog.py server/games.json
+          python3 tools/validate_demo_package.py server/games.json
           python3 tools/validate_package_identity.py src/config.h .github/workflows/build_pkg.yml server/version.json
           python3 -m venv /tmp/arabic-env
           /tmp/arabic-env/bin/pip install --disable-pip-version-check pillow arabic-reshaper python-bidi
