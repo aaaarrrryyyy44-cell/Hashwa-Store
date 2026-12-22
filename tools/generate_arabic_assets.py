@@ -205,3 +205,15 @@ for item in items:
     save_text("AR_" + item_id + "_info", info, 900, 150, 25, 3, "regular")
     save_text("AR_" + item_id + "_description", description, 900, 150, 25, 3, "regular")
 print("Arabic bitmap assets generated for", len(items), "catalogue entries")
+
+# English UI glyph atlas, shared by the native renderer. Black is transparent.
+latin = Image.new("RGB", (16 * 32, 6 * 48), (0, 0, 0))
+latin_draw = ImageDraw.Draw(latin)
+latin_font = ImageFont.truetype(regular_font, 30)
+for code in range(32, 128):
+    ch = chr(code)
+    idx = code - 32
+    x, y = (idx % 16) * 32, (idx // 16) * 48
+    latin_draw.text((x + 16, y + 24), ch, font=latin_font,
+                    fill=(255, 255, 255), anchor="mm")
+latin.save(os.path.join(output_dir, "UI_latin.bmp"), format="BMP")
