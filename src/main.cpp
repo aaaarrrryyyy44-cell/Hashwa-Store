@@ -101,7 +101,7 @@ static int ModalOptionCount(const std::vector<GameItem>& items, int selected_ind
     if (items.empty() || selected_index < 0 || selected_index >= static_cast<int>(items.size())) return 1;
     const GameItem& item = items[selected_index];
     if (item.item_type == "app") return 1;
-    return 2 + std::max(1, static_cast<int>(item.dlcs.size()));
+    return 2 + static_cast<int>(item.dlcs.size());
 }
 
 static int g_net_pool = -1;
@@ -934,7 +934,7 @@ int main(int argc, char* argv[]) {
                     case SDL_CONTROLLER_BUTTON_DPAD_DOWN:
                         if (ui.show_game_modal) {
                             const int count = ModalOptionCount(active_items, ui.selected_game_idx);
-                            if (ui.modal_option_idx < 2) ui.modal_option_idx = std::min(ui.modal_option_idx + 1, count - 1);
+                            ui.modal_option_idx = std::min(ui.modal_option_idx + 1, count - 1);
                         } else if (!ui.show_game_modal && (ui.current_tab == 0 || ui.current_tab == 1) &&
                             ui.selected_game_idx + 5 < game_count)
                             ui.selected_game_idx = std::min(ui.selected_game_idx + 5, game_count - 1);
@@ -947,8 +947,7 @@ int main(int argc, char* argv[]) {
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_UP:
                         if (ui.show_game_modal) {
-                            if (ui.modal_option_idx >= 2) ui.modal_option_idx = 1;
-                            else if (ui.modal_option_idx == 1) ui.modal_option_idx = 0;
+                            ui.modal_option_idx = std::max(0, ui.modal_option_idx - 1);
                         } else if (!ui.show_game_modal && (ui.current_tab == 0 || ui.current_tab == 1) && ui.selected_game_idx >= 5)
                             ui.selected_game_idx -= 5;
                         else if (!ui.show_game_modal && ui.current_tab == 3) {
