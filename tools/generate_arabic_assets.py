@@ -134,7 +134,7 @@ def make_fallback_poster(item, item_id):
 
 labels = {
     "tab_games":"الألعاب", "tab_apps":"التطبيقات", "tab_downloads":"التنزيلات",
-    "tab_settings":"الإعدادات", "search_title":"ابحث باسم اللعبة أو التطبيق أو الرمز", "search_hint":"اضغط OPTIONS لفتح البحث", "search_note":"× اختيار   ○ حذف   OPTIONS إنهاء البحث", "settings_title":"إعدادات المكتبة",
+    "tab_settings":"الإعدادات", "search_title":"ابحث باسم اللعبة أو التطبيق أو الرمز", "search_hint":"△ افتح البحث", "search_note":"× اختيار   ○ حذف   OPTIONS إنهاء البحث", "settings_title":"إعدادات المكتبة", "no_verified_apps":"لا توجد تطبيقات موثقة متاحة", "apps_firmware_note":"تُعرض التطبيقات المتوافقة مع النظام فقط", "no_titles_found":"لم يتم العثور على ألعاب", "search_or_connection_note":"تحقق من البحث أو اتصال الإنترنت", "page_label":"الصفحة",
     "settings_language":"لغة الواجهة", "settings_theme":"لون الواجهة",
     "settings_cover":"حجم أغلفة الألعاب",
     "settings_controls":"أعلى وأسفل: اختيار الإعداد   يمين ويسار: تغيير القيمة",
@@ -144,7 +144,7 @@ labels = {
     "action_app":"تنزيل وتثبيت التطبيق", "action_base":"تنزيل وتثبيت اللعبة الأساسية",
     "action_update":"تنزيل وتثبيت تحديث اللعبة", "action_dlc":"تنزيل وتثبيت الإضافات",
     "available":"الرابط متوفر", "not_listed":"لا يوجد رابط", "card_details":"× عرض التفاصيل",
-    "footer_select":"× تحديد", "footer_back":"○ رجوع", "footer_tabs":"L1 / R1 الأقسام", "status_ready":"جاهز", "status_downloading":"جارٍ التنزيل", "status_downloaded":"اكتمل التنزيل", "status_failed":"تعذر إكمال العملية", "status_installing":"بدأ التثبيت عبر النظام", "status_unavailable":"لا يوجد رابط تنزيل", "status_busy":"يوجد تنزيل جارٍ بالفعل",
+    "footer_select":"× تحديد", "footer_back":"○ رجوع", "footer_tabs":"L1 / R1 الأقسام", "footer_search":"△ بحث", "footer_filter":"□ الألعاب القابلة للتنزيل", "status_ready":"جاهز", "status_downloading":"جارٍ التنزيل", "status_downloaded":"اكتمل التنزيل", "status_failed":"تعذر إكمال العملية", "status_installing":"بدأ التثبيت عبر النظام", "status_unavailable":"لا يوجد رابط تنزيل", "status_busy":"يوجد تنزيل جارٍ بالفعل",
 }
 # Compact, consistently weighted values used by the three horizontal settings cards.
 setting_values = {
