@@ -137,7 +137,7 @@ labels = {
     "tab_settings":"الإعدادات", "search_title":"ابحث باسم اللعبة أو التطبيق أو الرمز", "search_hint":"△ افتح البحث", "search_query_active":"تم تطبيق البحث العربي", "search_note":"× اختيار   ○ حذف   OPTIONS إنهاء البحث", "settings_title":"إعدادات المكتبة", "no_verified_apps":"لا توجد تطبيقات موثقة متاحة", "apps_firmware_note":"تُعرض التطبيقات المتوافقة مع النظام فقط", "no_titles_found":"لم يتم العثور على ألعاب", "search_or_connection_note":"تحقق من البحث أو اتصال الإنترنت", "page_label":"الصفحة",
     "settings_language":"لغة الواجهة", "settings_theme":"لون الواجهة",
     "settings_cover":"حجم أغلفة الألعاب",
-    "settings_controls":"أعلى وأسفل: اختيار الإعداد   يمين ويسار: تغيير القيمة",
+    "settings_controls":"يمين ويسار: اختيار الإعداد   أعلى وأسفل: تغيير القيمة",
     "downloads_title":"ملفات الحزم التي تم تنزيلها", "downloads_empty":"لا توجد حزم تم تنزيلها بعد",
     "downloads_path":"مسار الحفظ: /data/HashwaStore/downloads",
     "downloads_note":"يبدأ التثبيت عبر مثبت النظام وتظهر حالته في إشعارات البلايستيشن",
