@@ -424,11 +424,21 @@ int main(int argc, char* argv[]) {
     }
     std::vector<GameItem> games, apps;
     if (network_ready) {
-        const bool catalog_reachable = HttpDownloadFile(
-            URL_GAMES_JSON, "/data/HashwaStore/games.json"
-        );
+        // Download to a temporary file and atomically replace the cache only after
+        // a complete successful response. A failed refresh must never destroy the
+        // last known-good catalogue used for offline startup.
+        const std::string catalog_cache = "/data/HashwaStore/games.json";
+        const std::string catalog_temp = catalog_cache + ".download.tmp";
+        remove(catalog_temp.c_str());
+        bool catalog_reachable = HttpDownloadFile(URL_GAMES_JSON, catalog_temp);
+        if (catalog_reachable) {
+            if (std::rename(catalog_temp.c_str(), catalog_cache.c_str()) != 0) {
+                remove(catalog_temp.c_str());
+                catalog_reachable = false;
+            }
+        }
         if (startup_log.is_open()) {
-            startup_log << "Catalog HTTP fetch: " << (catalog_reachable ? "OK" : "FAILED") << std::endl;
+            startup_log << "Catalog HTTP fetch: " << (catalog_reachable ? "OK" : "FAILED; keeping previous cache") << std::endl;
             startup_log.flush();
         }
     }
