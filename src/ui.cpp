@@ -527,8 +527,9 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
     RenderTopBar(renderer, ui, theme, lang);
 
     if (ui.current_tab == 0 || ui.current_tab == 1) {
-        RenderSearchPanel(renderer, ui, lang);
         RenderGamesGrid(renderer, ui, theme, cover_size, active_items, lang);
+        // Draw the keyboard last so catalogue cards cannot cover its keys.
+        RenderSearchPanel(renderer, ui, lang);
     } else if (ui.current_tab == 2) {
         // Layered download workspace with a distinct header and file area.
         DrawRect(renderer, 120, 200, SCREEN_WIDTH - 240, 680, {8, 16, 32, 242}, true);
