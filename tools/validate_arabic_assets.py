@@ -35,6 +35,24 @@ ui_assets = list(assets_dir.glob("AR_ui_*.bmp"))
 if len(ui_assets) < 20:
     raise SystemExit(f"Arabic asset validation: only {len(ui_assets)} UI assets were generated")
 
+required_ui_assets = {
+    "AR_ui_search_hint.bmp",
+    "AR_ui_search_query_active.bmp",
+    "AR_ui_no_verified_apps.bmp",
+    "AR_ui_apps_firmware_note.bmp",
+    "AR_ui_no_titles_found.bmp",
+    "AR_ui_search_or_connection_note.bmp",
+    "AR_ui_page_label.bmp",
+    "AR_ui_footer_select.bmp",
+    "AR_ui_footer_back.bmp",
+    "AR_ui_footer_search.bmp",
+    "AR_ui_footer_filter.bmp",
+    "AR_ui_footer_tabs.bmp",
+}
+missing_ui = sorted(name for name in required_ui_assets if not (assets_dir / name).is_file())
+if missing_ui:
+    raise SystemExit("Arabic asset validation: missing required UI assets: " + ", ".join(missing_ui))
+
 for filename, dimensions in expected.items():
     path = assets_dir / filename
     if not path.is_file() or path.stat().st_size < 1000:
