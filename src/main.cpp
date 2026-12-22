@@ -592,8 +592,6 @@ int main(int argc, char* argv[]) {
     // 2. تحميل إعدادات المستخدم المحفوظة (اللغة، اللون، حجم الأغلفة)
     StoreSettings settings;
     settings.Load();
-    settings.current_lang = LANG_EN;
-    settings.Save();
 
     StoreUI ui;
     std::string cached_search_query;
