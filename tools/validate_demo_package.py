@@ -7,18 +7,42 @@ import re
 import sys
 import urllib.parse
 import urllib.request
-from html.parser import HTMLParser
+def html_attribute(tag, attribute):
+    lower = tag.lower()
+    pos = 0
+    while True:
+        pos = lower.find(attribute, pos)
+        if pos < 0:
+            return ""
+        cursor = pos + len(attribute)
+        while cursor < len(tag) and tag[cursor].isspace():
+            cursor += 1
+        if cursor >= len(tag) or tag[cursor] != "=":
+            pos = cursor
+            continue
+        cursor += 1
+        while cursor < len(tag) and tag[cursor].isspace():
+            cursor += 1
+        if cursor >= len(tag) or tag[cursor] not in ('"', "'"):
+            return ""
+        quote = tag[cursor]
+        cursor += 1
+        finish = tag.find(quote, cursor)
+        return "" if finish < 0 else tag[cursor:finish]
 
-class HiddenFields(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.fields = {}
-    def handle_starttag(self, tag, attrs):
-        if tag.lower() == "input":
-            values = dict(attrs)
-            name = values.get("name", "")
-            if name:
-                self.fields[name] = values.get("value", "")
+def html_input_value(document, name):
+    pos = 0
+    while True:
+        pos = document.find("<input", pos)
+        if pos < 0:
+            return ""
+        finish = document.find(">", pos)
+        if finish < 0:
+            return ""
+        tag = document[pos:finish + 1]
+        if html_attribute(tag, "name").lower() == name.lower():
+            return html_attribute(tag, "value")
+        pos = finish + 1
 
 catalog = json.load(open(sys.argv[1], encoding="utf-8"))
 demo = next((item for item in catalog.get("games", []) if item.get("id") == "HSG201"), None)
@@ -53,10 +77,8 @@ for attempt in attempts:
         body = prefix + candidate.read(2 * 1024 * 1024)
         page = body.decode("utf-8", errors="ignore")
         decoded = html.unescape(page)
-        fields = HiddenFields()
-        fields.feed(decoded)
-        confirm = fields.fields.get("confirm", "")
-        uuid = fields.fields.get("uuid", "")
+        confirm = html_input_value(decoded, "confirm")
+        uuid = html_input_value(decoded, "uuid")
         if not confirm:
             token = re.search(r"confirm=([A-Za-z0-9_-]+)", decoded)
             confirm = token.group(1) if token else ""
