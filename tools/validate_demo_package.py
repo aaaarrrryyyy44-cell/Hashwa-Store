@@ -91,7 +91,17 @@ for attempt in attempts:
 if response is None:
     raise SystemExit("Demo package validation: FreeSki URL did not return a PS4 PKG: " + last_diagnostic)
 
-total = 0
+header = response.read(0x438)
+if len(header) != 0x438 or header[:4] != b"\\x7fCNT":
+    response.close()
+    raise SystemExit("Demo package validation: invalid or truncated PS4 PKG header")
+content_id = header[0x40:0x64].decode("ascii", errors="strict").rstrip("\\x00")
+expected_content_id = "IV0000-FSKI00001_00-FREESKI000000001"
+if content_id != expected_content_id:
+    response.close()
+    raise SystemExit(f"Demo package validation: wrong package content ID ({content_id})")
+pkg_size = int.from_bytes(header[0x430:0x438], "big")
+total = len(header)
 while True:
     chunk = response.read(1024 * 1024)
     if not chunk:
@@ -102,8 +112,8 @@ while True:
         raise SystemExit("Demo package validation: unreasonable package size")
 length = response.headers.get("Content-Length")
 response.close()
-if total < 4096:
-    raise SystemExit(f"Demo package validation: package is too small ({total} bytes)")
+if total != pkg_size:
+    raise SystemExit(f"Demo package validation: PKG header size mismatch ({total}/{pkg_size} bytes)")
 if length and int(length) != total:
     raise SystemExit(f"Demo package validation: truncated response ({total}/{length} bytes)")
-print(f"Demo package validation passed: FreeSki is a PS4 PKG ({total} bytes)")
+print(f"Demo package validation passed: FreeSki PKG {content_id} ({total} bytes)")
