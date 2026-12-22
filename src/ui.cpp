@@ -145,10 +145,16 @@ static void DrawNeonGlow(SDL_Renderer* renderer, int x, int y, int w, int h, SDL
 
 // رسم الخلفية الفضائية المتدرجة (Dark Mode Orbis Edition)
 void RenderOrbisBackground(SDL_Renderer* renderer, const GameItem* selected_game) {
-    // Use the selected game's cover as a cinematic backdrop, darkened for readable UI.
+    // Base gradient is always visible, including when no artwork is available.
+    for (int y = 0; y < SCREEN_HEIGHT; y += 12) {
+        const int t = y * 20 / SCREEN_HEIGHT;
+        DrawRect(renderer, 0, y, SCREEN_WIDTH, 12, {static_cast<Uint8>(5+t/4), static_cast<Uint8>(13+t/2), static_cast<Uint8>(30+t), 255}, true);
+    }
+    // Use the selected game's artwork as a cinematic backdrop.
     if (selected_game && !selected_game->id.empty()) {
         static std::string cached_id;
         static SDL_Texture* backdrop = nullptr;
+        static bool cover_fallback = false;
         if (cached_id != selected_game->id) {
             if (backdrop) SDL_DestroyTexture(backdrop);
             backdrop = nullptr;
@@ -156,6 +162,7 @@ void RenderOrbisBackground(SDL_Renderer* renderer, const GameItem* selected_game
             const std::string background_path = std::string("/app0/assets/BG_") + selected_game->id + ".bmp";
             const std::string cover_path = std::string("/app0/assets/") + selected_game->id + ".bmp";
             SDL_Surface* surface = SDL_LoadBMP(background_path.c_str());
+            cover_fallback = !surface;
             if (!surface) surface = SDL_LoadBMP(cover_path.c_str());
             if (surface) {
                 backdrop = SDL_CreateTextureFromSurface(renderer, surface);
@@ -166,7 +173,24 @@ void RenderOrbisBackground(SDL_Renderer* renderer, const GameItem* selected_game
         if (backdrop) {
             SDL_SetTextureAlphaMod(backdrop, 255);
             SDL_Rect full = {0, 0, SCREEN_WIDTH, SCREEN_HEIGHT};
-            SDL_RenderCopy(renderer, backdrop, nullptr, &full);
+            if (cover_fallback) {
+                SDL_Rect art = {SCREEN_WIDTH - 720, 100, 720, 900};
+                DrawCoverFit(renderer, backdrop, art);
+            } else {
+                int bw = 0, bh = 0;
+                SDL_QueryTexture(backdrop, nullptr, nullptr, &bw, &bh);
+                if (bw > 0 && bh > 0) {
+                    const double scale = std::max(double(SCREEN_WIDTH)/bw, double(SCREEN_HEIGHT)/bh);
+                    const int w = static_cast<int>(bw*scale), h = static_cast<int>(bh*scale);
+                    SDL_Rect crop = {(w-SCREEN_WIDTH)/2, (h-SCREEN_HEIGHT)/2, SCREEN_WIDTH, SCREEN_HEIGHT};
+                    // Crop in source coordinates rather than stretching the image.
+                    crop.x = (bw-static_cast<int>(SCREEN_WIDTH/scale))/2;
+                    crop.y = (bh-static_cast<int>(SCREEN_HEIGHT/scale))/2;
+                    crop.w = static_cast<int>(SCREEN_WIDTH/scale);
+                    crop.h = static_cast<int>(SCREEN_HEIGHT/scale);
+                    SDL_RenderCopy(renderer, backdrop, &crop, &full);
+                }
+            }
         }
     }
     // Dark cinematic overlay keeps text legible over each game's changing artwork.
