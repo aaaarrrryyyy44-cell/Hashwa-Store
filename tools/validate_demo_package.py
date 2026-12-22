@@ -28,21 +28,30 @@ if prefix != b"\x7fCNT":
     body = prefix + response.read(2 * 1024 * 1024)
     html = body.decode("utf-8", errors="ignore")
     token = re.search(r"[?&]confirm=([0-9A-Za-z_-]+)", html)
+    if not token:
+        token = next((re.search(r"([0-9A-Za-z_-]+)", cookie.value)
+                      for cookie in cookies if cookie.name.startswith("download_warning")
+                      and re.search(r"([0-9A-Za-z_-]+)", cookie.value)), None)
     if token and "drive.google.com" in response.geturl():
         response.close()
         match = re.search(r"[?&]id=([^&]+)", url)
         if not match:
             raise SystemExit("Demo package validation: cannot recover Google Drive file ID")
-        confirmed = "https://drive.google.com/uc?export=download&confirm=" + token.group(1) + "&id=" + match.group(1)
+        confirmed = "https://drive.usercontent.google.com/download?id=" + match.group(1) + "&export=download&confirm=" + token.group(1)
         response = open_url(confirmed)
         prefix = response.read(4)
     if prefix != b"\x7fCNT":
         status = getattr(response, "status", "unknown")
         content_type = response.headers.get("Content-Type")
+        final_url = response.geturl()
+        title_match = re.search(r"<title[^>]*>(.*?)</title>", html, re.I | re.S)
+        page_title = re.sub(r"\\s+", " ", title_match.group(1)).strip() if title_match else "unknown"
+        text_excerpt = re.sub(r"\\s+", " ", re.sub(r"<[^>]+>", " ", html))[:220]
         response.close()
         raise SystemExit(
             "Demo package validation: FreeSki URL did not return a PS4 PKG "
-            f"(HTTP {status}, content-type={content_type})"
+            f"(HTTP {status}, content-type={content_type}, title={page_title}, "
+            f"final-url={final_url}, page={text_excerpt})"
         )
 
 total = 4
