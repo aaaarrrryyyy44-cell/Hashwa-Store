@@ -928,8 +928,9 @@ int main(int argc, char* argv[]) {
                         else if (ui.current_tab == 3) ui.selected_setting_idx = std::min(2, ui.selected_setting_idx + 1);
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_DOWN:
-                        if (!ui.show_game_modal && (ui.current_tab == 0 || ui.current_tab == 1) && game_count > 5 && ui.selected_game_idx + 5 < game_count)
-                            ui.selected_game_idx += 5;
+                        if (!ui.show_game_modal && (ui.current_tab == 0 || ui.current_tab == 1) &&
+                            ui.selected_game_idx + 5 < game_count)
+                            ui.selected_game_idx = std::min(ui.selected_game_idx + 5, game_count - 1);
                         else if (!ui.show_game_modal && ui.current_tab == 3) {
                             if (ui.selected_setting_idx == 0) settings.cover_size = (settings.cover_size == COVER_LARGE) ? COVER_SMALL : static_cast<CoverSize>(static_cast<int>(settings.cover_size) + 1);
                             else if (ui.selected_setting_idx == 1) settings.theme_index = (settings.theme_index + 1) % static_cast<int>(settings.themes.size());
@@ -991,6 +992,11 @@ int main(int argc, char* argv[]) {
                                     selected.id + package_suffix;
                                 StartDownloadAndInstall(url, filename, selected.title_en);
                             }
+                        } else if (ui.current_tab == 3) {
+                            if (ui.selected_setting_idx == 0) settings.cover_size = (settings.cover_size == COVER_LARGE) ? COVER_SMALL : static_cast<CoverSize>(static_cast<int>(settings.cover_size) + 1);
+                            else if (ui.selected_setting_idx == 1) settings.theme_index = (settings.theme_index + 1) % static_cast<int>(settings.themes.size());
+                            else settings.current_lang = (settings.current_lang == LANG_AR) ? LANG_EN : LANG_AR;
+                            settings.Save();
                         } else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0) {
                             ui.show_game_modal = true;
                             ui.modal_option_idx = 0;
