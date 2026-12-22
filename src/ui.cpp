@@ -245,8 +245,12 @@ static void RenderSearchPanel(SDL_Renderer* renderer, const StoreUI& ui, Languag
         DrawText(renderer, x + 1320, y + 17, ui.downloadable_only ? "SQUARE: PKG ONLY" : "SQUARE: ALL TITLES", 1,
                  ui.downloadable_only ? SDL_Color{100,235,185,255} : SDL_Color{145,175,205,255});
     }
-    if (lang == LANG_AR && !ui.search_query.empty())
-        DrawText(renderer, x + 1010, y + 15, ui.search_query, 2, {255,255,255,255});
+    if (lang == LANG_AR && !ui.search_query.empty()) {
+        const bool ascii_query = std::all_of(ui.search_query.begin(), ui.search_query.end(),
+            [](unsigned char ch) { return ch < 0x80; });
+        if (ascii_query) DrawText(renderer, x + 1010, y + 15, ui.search_query, 2, {255,255,255,255});
+        else DrawArabicAsset(renderer, "ui_search_query_active", x + 1010, y + 8, 420, 38);
+    }
 
     if (!ui.search_active) return;
     DrawRect(renderer, 130, 690, SCREEN_WIDTH - 260, 310, {3, 7, 16, 245}, true);
@@ -286,11 +290,21 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
         DrawRect(renderer,300,330,SCREEN_WIDTH-600,260,{12,20,36,225},true);
         DrawRect(renderer,300,330,SCREEN_WIDTH-600,260,{0,190,255,110},false);
         if (ui.current_tab == 1) {
-            DrawText(renderer,360,405,"NO VERIFIED APPS AVAILABLE",4,{245,248,255,255});
-            DrawText(renderer,360,490,"ONLY APPS VERIFIED FOR FIRMWARE 13.50 ARE SHOWN",2,{145,190,225,255});
+            if (lang == LANG_AR) {
+                DrawArabicAsset(renderer,"ui_no_verified_apps",360,405,1200,72);
+                DrawArabicAsset(renderer,"ui_apps_firmware_note",360,490,1200,58);
+            } else {
+                DrawText(renderer,360,405,"NO VERIFIED APPS AVAILABLE",4,{245,248,255,255});
+                DrawText(renderer,360,490,"ONLY APPS VERIFIED FOR FIRMWARE 13.50 ARE SHOWN",2,{145,190,225,255});
+            }
         } else {
-            DrawText(renderer,430,405,"NO TITLES FOUND",5,{245,248,255,255});
-            DrawText(renderer,430,490,"CHECK YOUR SEARCH OR CONNECTION",2,{145,190,225,255});
+            if (lang == LANG_AR) {
+                DrawArabicAsset(renderer,"ui_no_titles_found",430,405,1050,72);
+                DrawArabicAsset(renderer,"ui_search_or_connection_note",430,490,1050,58);
+            } else {
+                DrawText(renderer,430,405,"NO TITLES FOUND",5,{245,248,255,255});
+                DrawText(renderer,430,490,"CHECK YOUR SEARCH OR CONNECTION",2,{145,190,225,255});
+            }
         }
         return;
     }
@@ -350,7 +364,13 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
         }
     }
     const int pages=(static_cast<int>(games.size())+page_size-1)/page_size;
-    DrawText(renderer,SCREEN_WIDTH-260,SCREEN_HEIGHT-96,"PAGE "+std::to_string(first/page_size+1)+" / "+std::to_string(pages),2,{150,190,220,255});
+    if (lang == LANG_AR) {
+        DrawArabicAsset(renderer,"ui_page_label",SCREEN_WIDTH-470,SCREEN_HEIGHT-100,180,42);
+        DrawText(renderer,SCREEN_WIDTH-275,SCREEN_HEIGHT-96,
+                 std::to_string(first/page_size+1)+" / "+std::to_string(pages),2,{150,190,220,255});
+    } else {
+        DrawText(renderer,SCREEN_WIDTH-260,SCREEN_HEIGHT-96,"PAGE "+std::to_string(first/page_size+1)+" / "+std::to_string(pages),2,{150,190,220,255});
+    }
 }
 // رسم نافذة التفاصيل السينمائية (Cinematic Modal) عند الضغط على X
 void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const GameItem& game, int selected_option, Language lang) {
@@ -426,9 +446,11 @@ void RenderFooterBar(SDL_Renderer* renderer, Language lang) {
     DrawRect(renderer, 0, SCREEN_HEIGHT - 64, SCREEN_WIDTH, 64, {5, 8, 18, 220}, true);
     DrawRect(renderer, 0, SCREEN_HEIGHT - 65, SCREEN_WIDTH, 1, {255, 255, 255, 35}, true);
     if (lang == LANG_AR) {
-        DrawArabicAsset(renderer, "ui_footer_select", 100, SCREEN_HEIGHT - 60, 280, 54);
-        DrawArabicAsset(renderer, "ui_footer_back", 430, SCREEN_HEIGHT - 60, 280, 54);
-        DrawArabicAsset(renderer, "ui_footer_tabs", 760, SCREEN_HEIGHT - 60, 420, 54);
+        DrawArabicAsset(renderer, "ui_footer_select", 80, SCREEN_HEIGHT - 60, 250, 54);
+        DrawArabicAsset(renderer, "ui_footer_back", 350, SCREEN_HEIGHT - 60, 250, 54);
+        DrawArabicAsset(renderer, "ui_footer_search", 620, SCREEN_HEIGHT - 60, 230, 54);
+        DrawArabicAsset(renderer, "ui_footer_filter", 870, SCREEN_HEIGHT - 60, 430, 54);
+        DrawArabicAsset(renderer, "ui_footer_tabs", 1320, SCREEN_HEIGHT - 60, 420, 54);
     } else {
         DrawText(renderer, 80, SCREEN_HEIGHT - 44, "CROSS: OPEN / SELECT", 2, {210,220,235,255});
         DrawText(renderer, 430, SCREEN_HEIGHT - 44, "CIRCLE: BACK", 2, {210,220,235,255});
