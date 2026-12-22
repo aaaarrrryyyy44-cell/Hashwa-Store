@@ -132,22 +132,22 @@ jobs:
           /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo ATTRIBUTE --type Integer --maxsize 4 --value 0
           /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo DOWNLOAD_DATA_SIZE --type Integer --maxsize 4 --value 0
           /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo SYSTEM_VER --type Integer --maxsize 4 --value 0
-          /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo TITLE_ID --type Utf8 --maxsize 12 --value HSHW00001
+          /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo TITLE_ID --type Utf8 --maxsize 12 --value HSHW00002
           /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo TITLE --type Utf8 --maxsize 128 --value "Hashwa Store"
-          /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo CONTENT_ID --type Utf8 --maxsize 48 --value "IV0000-HSHW00001_00-HASHWASTORE00001"
+          /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo CONTENT_ID --type Utf8 --maxsize 48 --value "IV0000-HSHW00002_00-HASHWASTORE00002"
           /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo CATEGORY --type Utf8 --maxsize 4 --value "gd"
-          /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo APP_VER --type Utf8 --maxsize 8 --value "01.05"
-          /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo VERSION --type Utf8 --maxsize 8 --value "01.04"
+          /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo APP_VER --type Utf8 --maxsize 8 --value "01.00"
+          /tmp/pkg/PkgTool.Core sfo_setentry build/sce_sys/param.sfo VERSION --type Utf8 --maxsize 8 --value "01.00"
           CREATE_GP4=$(find /opt/oo -type f -path "*/bin/linux/create-gp4" | head -n 1)
           test -n "$CREATE_GP4" || { echo "OpenOrbis create-gp4 tool not found"; exit 1; }
           (
             cd build
             PACKAGE_FILES="eboot.bin sce_sys/param.sfo sce_sys/icon0.png games.json sce_module/libc.prx sce_module/libSceFios2.prx"
             while IFS= read -r asset; do PACKAGE_FILES="$PACKAGE_FILES $asset"; done < <(find assets -maxdepth 1 -type f -name '*.bmp' | sort)
-            "$CREATE_GP4" -out app.gp4 --content-id=IV0000-HSHW00001_00-HASHWASTORE00001 --files "$PACKAGE_FILES"
+            "$CREATE_GP4" -out app.gp4 --content-id=IV0000-HSHW00002_00-HASHWASTORE00002 --files "$PACKAGE_FILES"
           )
           /tmp/pkg/PkgTool.Core pkg_build build/app.gp4 .
-          mv IV0000-HSHW00001_00-HASHWASTORE00001.pkg Hashwa-Store.pkg
+          mv IV0000-HSHW00002_00-HASHWASTORE00002.pkg Hashwa-Store.pkg
 
       - uses: actions/upload-artifact@v4
         with:
