@@ -297,14 +297,40 @@ bool InstallPkgOnPS4(const std::string& pkg_path, const std::string& display_nam
     // BGFT runs outside the app sandbox: /data maps to /user/data for the system service.
     std::string system_path = pkg_path;
     if (system_path.compare(0, 6, "/data/") == 0) system_path = "/user" + system_path;
+    // BGFT requires the package content ID from the PKG header, not an empty placeholder.
+    // PS4 PKG header stores the fixed-width content ID at byte offset 0x40 (length 0x24).
+    char package_content_id[0x25] = {};
+    std::ifstream content_id_file(pkg_path.c_str(), std::ios::binary);
+    content_id_file.seekg(0x40, std::ios::beg);
+    content_id_file.read(package_content_id, 0x24);
+    if (content_id_file.gcount() != 0x24) {
+        error = "Could not read package content ID";
+        return false;
+    }
+    package_content_id[0x24] = '\\0';
+    std::string content_id(package_content_id, 0x24);
+    while (!content_id.empty() && (content_id.back() == '\\0' || content_id.back() == ' '))
+        content_id.pop_back();
+    if (content_id.empty()) {
+        error = "Package content ID is empty";
+        return false;
+    }
+    for (unsigned char ch : content_id) {
+        if (ch < 0x20 || ch > 0x7e) {
+            error = "Package content ID contains invalid characters";
+            return false;
+        }
+    }
+
     BgftDownloadParamEx params = {};
     params.slot = 0;
     params.param.entitlementType = 5;
-    params.param.id = "";
+    params.param.id = content_id.c_str();
     params.param.contentUrl = system_path.c_str();
     params.param.contentName = display_name.c_str();
-    params.param.option = 0x2; // invisible local-copy task; system install notification remains visible
+    params.param.iconPath = "";
     params.param.playgoScenarioId = "0";
+    params.param.option = 0x8; // ORBIS_BGFT_TASK_OPT_FORCE_UPDATE for local package installation
     int task_id = -1;
     rc = sceBgftServiceIntDownloadRegisterTaskByStorageEx(&params, &task_id);
     if (static_cast<unsigned int>(rc) == 0x80990088u || static_cast<unsigned int>(rc) == 0x80990015u) {
