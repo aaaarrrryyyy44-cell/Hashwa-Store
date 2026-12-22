@@ -226,8 +226,8 @@ void RenderOrbisBackground(SDL_Renderer* renderer, const GameItem* selected_game
 
     // هالة زرقاء كهربائية في أعلى اليمين
     DrawRect(renderer, SCREEN_WIDTH - 680, 0, 680, 420, {0, 114, 255, 26}, true);
-    // هالة بنفسجية ملكية (Orbis Purple) في أعلى اليسار
-    DrawRect(renderer, 0, 0, 620, 380, {139, 92, 246, 24}, true);
+    // Blue ambient light in the upper left
+    DrawRect(renderer, 0, 0, 620, 380, {0, 76, 210, 24}, true);
     // خط ضوئي سماوي خفيف في أسفل الشاشة
     DrawRect(renderer, 0, SCREEN_HEIGHT - 8, SCREEN_WIDTH, 8, {0, 242, 254, 160}, true);
 
@@ -236,7 +236,7 @@ void RenderOrbisBackground(SDL_Renderer* renderer, const GameItem* selected_game
     for (int i = 0; i < 4; ++i) {
         const int x = static_cast<int>((tick / 22 + i * 510) % (SCREEN_WIDTH + 300)) - 300;
         DrawRect(renderer, x, 170 + i * 185, 250, 3, {0, 210, 255, 24}, true);
-        DrawRect(renderer, x + 90, 172 + i * 185, 90, 2, {150, 110, 255, 22}, true);
+        DrawRect(renderer, x + 90, 172 + i * 185, 90, 2, {0, 130, 255, 22}, true);
     }
 }
 
@@ -252,7 +252,7 @@ void RenderTopBar(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& t
 
     // Store mark.
     DrawRect(renderer, SCREEN_WIDTH - 130, 28, 60, 60, {0, 114, 255, 255}, true);
-    DrawRect(renderer, SCREEN_WIDTH - 118, 40, 36, 36, {139, 92, 246, 220}, true);
+    DrawRect(renderer, SCREEN_WIDTH - 118, 40, 36, 36, {0, 120, 255, 220}, true);
 
     // Main navigation.
     int start_x = 120;
@@ -261,7 +261,7 @@ void RenderTopBar(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& t
     int gap = 18;
 
     SDL_Color cyan = theme.primary;
-    SDL_Color purple = {139, 92, 246, 255};
+    SDL_Color purple = {0, 120, 255, 255};
 
     for (int i = 0; i < 4; i++) {
         int x = start_x + i * (tab_w + gap);
@@ -432,7 +432,7 @@ void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const
     int mx = 220, my = 140, mw = SCREEN_WIDTH - 440, mh = SCREEN_HEIGHT - 280;
     // جسم النافذة السينمائية
     DrawRect(renderer, mx, my, mw, mh, {9, 13, 26, 245}, true);
-    DrawNeonGlow(renderer, mx, my, mw, mh, {0, 242, 254, 255}, {139, 92, 246, 255});
+    DrawNeonGlow(renderer, mx, my, mw, mh, {0, 242, 254, 255}, {0, 120, 255, 255});
 
     // Large game artwork on the details panel.
     DrawRect(renderer, mx + mw - 380, my + 50, 320, 440, {15, 22, 40, 255}, true);
