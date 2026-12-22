@@ -2,11 +2,11 @@
 #define CONFIG_H
 
 // معلومات التطبيق الأساسية
-#define APP_TITLE_ID    "HSHW00001"
+#define APP_TITLE_ID    "HSHW00002"
 #define APP_NAME_EN     "Hashwa Store"
 #define APP_NAME_AR     "مكتبة حشوه"
-#define APP_VERSION     "1.2.1"
-#define APP_VER_CODE    5
+#define APP_VERSION     "1.0.0"
+#define APP_VER_CODE    1
 
 // روابط السيرفر السحابي الخاصة بحسابك
 #define URL_GAMES_JSON   "https://raw.githubusercontent.com/aaaarrrryyyy44-cell/Hashwa-Store/main/server/games.json"
