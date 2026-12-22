@@ -307,9 +307,9 @@ bool InstallPkgOnPS4(const std::string& pkg_path, const std::string& display_nam
         error = "Could not read package content ID";
         return false;
     }
-    package_content_id[0x24] = '\\0';
+    package_content_id[0x24] = '\0';
     std::string content_id(package_content_id, 0x24);
-    while (!content_id.empty() && (content_id.back() == '\\0' || content_id.back() == ' '))
+    while (!content_id.empty() && (content_id.back() == '\0' || content_id.back() == ' '))
         content_id.pop_back();
     if (content_id.empty()) {
         error = "Package content ID is empty";
