@@ -33,6 +33,14 @@ checks = {
     "background download then install": "DownloadPkgFile(task->url, task->path, task->title)" in source and "InstallPkgOnPS4(task->path" in source,
     "downloads directory creation": 'mkdir("/data/HashwaStore/downloads", 0777)' in source,
 }
+if len(sys.argv) > 2:
+    ui_source = Path(sys.argv[2]).read_text(encoding="utf-8")
+    checks["missing package feedback in game modal"] = (
+        "PACKAGE LINK NOT AVAILABLE - CATALOGUE ENTRY ONLY" in ui_source
+        and 'download_status.find("not available")' in ui_source
+        and "lang, download_status);" in ui_source
+    )
+
 failed = [name for name, passed in checks.items() if not passed]
 for name, passed in checks.items():
     print(("PASS" if passed else "FAIL") + ": " + name)
