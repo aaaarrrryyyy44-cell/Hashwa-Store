@@ -419,7 +419,7 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
     }
 }
 // رسم نافذة التفاصيل السينمائية (Cinematic Modal) عند الضغط على X
-void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const GameItem& game, int selected_option, Language lang) {
+void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const GameItem& game, int selected_option, Language lang, const std::string& download_status) {
     // تعتيم الخلفية
     DrawRect(renderer, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, {3, 5, 12, 220}, true);
 
@@ -490,6 +490,17 @@ void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const
         else DrawText(renderer, mx + mw - 650, ry + 25, available ? "AVAILABLE" : "NOT LISTED", 2,
                       available ? SDL_Color{80,230,170,255} : SDL_Color{150,155,170,255});
     }
+    // Give immediate feedback inside the modal when a title has no package URL.
+    // The full status remains visible on the Downloads tab as well.
+    if (download_status.find("not available") != std::string::npos) {
+        if (lang == LANG_AR)
+            DrawArabicAsset(renderer, "ui_status_unavailable", mx + 80, my + 710, 900, 58);
+        else
+            DrawText(renderer, mx + 80, my + 720,
+                     "PACKAGE LINK NOT AVAILABLE - CATALOGUE ENTRY ONLY", 2,
+                     {255, 190, 105, 255});
+    }
+
 }
 
 // شريط أزرار التحكم السفلي بأسلوب PlayStation
@@ -621,7 +632,7 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
 
     if (ui.show_game_modal) {
         if (!active_items.empty() && ui.selected_game_idx >= 0 && ui.selected_game_idx < static_cast<int>(active_items.size()))
-            RenderCinematicModal(renderer, theme, active_items[ui.selected_game_idx], ui.modal_option_idx, lang);
+            RenderCinematicModal(renderer, theme, active_items[ui.selected_game_idx], ui.modal_option_idx, lang, download_status);
     }
 
     RenderFooterBar(renderer, lang);
