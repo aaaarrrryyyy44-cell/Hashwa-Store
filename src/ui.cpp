@@ -492,7 +492,14 @@ void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const
     }
     // Give immediate feedback inside the modal when a title has no package URL.
     // The full status remains visible on the Downloads tab as well.
-    if (download_status.find("not available") != std::string::npos) {
+    const bool selected_package_available =
+        selected_option >= 0 && selected_option < count &&
+        (is_app ? !game.base_pkg.empty() :
+         selected_option == 0 ? !game.base_pkg.empty() :
+         selected_option == 1 ? !game.update_pkg.empty() :
+         !game.dlcs[selected_option - 2].url.empty());
+    if (!selected_package_available &&
+        download_status.find("not available") != std::string::npos) {
         if (lang == LANG_AR)
             DrawArabicAsset(renderer, "ui_status_unavailable", mx + 80, my + 710, 900, 58);
         else
