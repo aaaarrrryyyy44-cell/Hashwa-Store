@@ -20,21 +20,21 @@ if size < 0x438:
 with pkg_path.open("rb") as package:
     header = package.read(0x438)
 
-if len(header) != 0x438 or header[:4] != b"\\x7fCNT":
+if len(header) != 0x438 or header[:4] != b"\x7fCNT":
     raise SystemExit("PKG validation failed: invalid PS4 PKG magic/header")
 
-match = re.search(r'#define\\s+APP_TITLE_ID\\s+"([^"]+)"',
+match = re.search(r'#define\s+APP_TITLE_ID\s+"([^"]+)"',
                   config_path.read_text(encoding="utf-8"))
 if not match:
     raise SystemExit("PKG validation failed: APP_TITLE_ID is missing")
 title_id = match.group(1)
 suffix = title_id.removeprefix("HSHW")
-if not suffix or not re.fullmatch(r"HSHW\\d{5}", title_id):
+if not suffix or not re.fullmatch(r"HSHW\d{5}", title_id):
     raise SystemExit(f"PKG validation failed: unexpected TITLE_ID {title_id!r}")
 expected_content_id = f"IV0000-{title_id}_00-HASHWASTORE{suffix}"
 
 try:
-    actual_content_id = header[0x40:0x64].decode("ascii").rstrip("\\x00 ")
+    actual_content_id = header[0x40:0x64].decode("ascii").rstrip("\x00 ")
 except UnicodeDecodeError as exc:
     raise SystemExit(f"PKG validation failed: non-ASCII content ID: {exc}")
 
