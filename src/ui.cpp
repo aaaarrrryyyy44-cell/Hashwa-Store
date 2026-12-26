@@ -10,6 +10,34 @@
 
 // Tiny built-in 5x7 font keeps the UI readable without adding an external SDL_ttf dependency.
 static void DrawText(SDL_Renderer* renderer, int x, int y, const std::string& value, int scale, SDL_Color color) {
+    // Smooth antialiased Latin glyphs, generated at build time.
+    static SDL_Texture* latin = nullptr;
+    static bool tried = false;
+    if (!tried) {
+        tried = true;
+        SDL_Surface* surface = SDL_LoadBMP("/app0/assets/UI_latin.bmp");
+        if (surface) {
+            SDL_SetColorKey(surface, SDL_TRUE, SDL_MapRGB(surface->format, 0, 0, 0));
+            latin = SDL_CreateTextureFromSurface(renderer, surface);
+            SDL_FreeSurface(surface);
+            if (latin) SDL_SetTextureBlendMode(latin, SDL_BLENDMODE_BLEND);
+        }
+    }
+    if (latin) {
+        SDL_SetTextureColorMod(latin, color.r, color.g, color.b);
+        SDL_SetTextureAlphaMod(latin, color.a);
+        int cursor = x;
+        for (unsigned char ch : value) {
+            if (ch < 32 || ch > 127) ch = '?';
+            const int idx = ch - 32;
+            SDL_Rect src = {(idx % 16) * 32, (idx / 16) * 48, 32, 48};
+            SDL_Rect dst = {cursor, y - scale, 6 * scale, 9 * scale};
+            SDL_RenderCopy(renderer, latin, &src, &dst);
+            cursor += 6 * scale;
+        }
+        return;
+    }
+
     static const std::map<char, std::array<const char*,7>> font = {
         {'A',{"01110","10001","10001","11111","10001","10001","10001"}},
         {'B',{"11110","10001","10001","11110","10001","10001","11110"}},
@@ -90,7 +118,17 @@ static bool DrawArabicAsset(SDL_Renderer* renderer, const std::string& name, int
         SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
         cache[name] = texture;
     }
-    SDL_Rect target = {x, y, width, height};
+    // Preserve the bitmap's original glyph proportions; stretching Arabic
+    // horizontally or vertically makes dots and diacritics look inconsistent.
+    int source_w = 0, source_h = 0;
+    if (SDL_QueryTexture(texture, nullptr, nullptr, &source_w, &source_h) != 0 ||
+        source_w <= 0 || source_h <= 0 || width <= 0 || height <= 0) return false;
+    const float scale = std::min(static_cast<float>(width) / source_w,
+                                 static_cast<float>(height) / source_h);
+    const int fitted_w = std::max(1, static_cast<int>(std::lround(source_w * scale)));
+    const int fitted_h = std::max(1, static_cast<int>(std::lround(source_h * scale)));
+    SDL_Rect target = {x + (width - fitted_w) / 2, y + (height - fitted_h) / 2,
+                       fitted_w, fitted_h};
     SDL_RenderCopy(renderer, texture, nullptr, &target);
     return true;
 }
@@ -135,10 +173,16 @@ static void DrawNeonGlow(SDL_Renderer* renderer, int x, int y, int w, int h, SDL
 
 // رسم الخلفية الفضائية المتدرجة (Dark Mode Orbis Edition)
 void RenderOrbisBackground(SDL_Renderer* renderer, const GameItem* selected_game) {
-    // Use the selected game's cover as a cinematic backdrop, darkened for readable UI.
+    // Base gradient is always visible, including when no artwork is available.
+    for (int y = 0; y < SCREEN_HEIGHT; y += 12) {
+        const int t = y * 20 / SCREEN_HEIGHT;
+        DrawRect(renderer, 0, y, SCREEN_WIDTH, 12, {static_cast<Uint8>(5+t/4), static_cast<Uint8>(13+t/2), static_cast<Uint8>(30+t), 255}, true);
+    }
+    // Use the selected game's artwork as a cinematic backdrop.
     if (selected_game && !selected_game->id.empty()) {
         static std::string cached_id;
         static SDL_Texture* backdrop = nullptr;
+        static bool cover_fallback = false;
         if (cached_id != selected_game->id) {
             if (backdrop) SDL_DestroyTexture(backdrop);
             backdrop = nullptr;
@@ -146,6 +190,7 @@ void RenderOrbisBackground(SDL_Renderer* renderer, const GameItem* selected_game
             const std::string background_path = std::string("/app0/assets/BG_") + selected_game->id + ".bmp";
             const std::string cover_path = std::string("/app0/assets/") + selected_game->id + ".bmp";
             SDL_Surface* surface = SDL_LoadBMP(background_path.c_str());
+            cover_fallback = !surface;
             if (!surface) surface = SDL_LoadBMP(cover_path.c_str());
             if (surface) {
                 backdrop = SDL_CreateTextureFromSurface(renderer, surface);
@@ -156,7 +201,24 @@ void RenderOrbisBackground(SDL_Renderer* renderer, const GameItem* selected_game
         if (backdrop) {
             SDL_SetTextureAlphaMod(backdrop, 255);
             SDL_Rect full = {0, 0, SCREEN_WIDTH, SCREEN_HEIGHT};
-            SDL_RenderCopy(renderer, backdrop, nullptr, &full);
+            if (cover_fallback) {
+                SDL_Rect art = {SCREEN_WIDTH - 720, 100, 720, 900};
+                DrawCoverFit(renderer, backdrop, art);
+            } else {
+                int bw = 0, bh = 0;
+                SDL_QueryTexture(backdrop, nullptr, nullptr, &bw, &bh);
+                if (bw > 0 && bh > 0) {
+                    const double scale = std::max(double(SCREEN_WIDTH)/bw, double(SCREEN_HEIGHT)/bh);
+                    const int w = static_cast<int>(bw*scale), h = static_cast<int>(bh*scale);
+                    SDL_Rect crop = {(w-SCREEN_WIDTH)/2, (h-SCREEN_HEIGHT)/2, SCREEN_WIDTH, SCREEN_HEIGHT};
+                    // Crop in source coordinates rather than stretching the image.
+                    crop.x = (bw-static_cast<int>(SCREEN_WIDTH/scale))/2;
+                    crop.y = (bh-static_cast<int>(SCREEN_HEIGHT/scale))/2;
+                    crop.w = static_cast<int>(SCREEN_WIDTH/scale);
+                    crop.h = static_cast<int>(SCREEN_HEIGHT/scale);
+                    SDL_RenderCopy(renderer, backdrop, &crop, &full);
+                }
+            }
         }
     }
     // Dark cinematic overlay keeps text legible over each game's changing artwork.
@@ -164,8 +226,8 @@ void RenderOrbisBackground(SDL_Renderer* renderer, const GameItem* selected_game
 
     // هالة زرقاء كهربائية في أعلى اليمين
     DrawRect(renderer, SCREEN_WIDTH - 680, 0, 680, 420, {0, 114, 255, 26}, true);
-    // هالة بنفسجية ملكية (Orbis Purple) في أعلى اليسار
-    DrawRect(renderer, 0, 0, 620, 380, {139, 92, 246, 24}, true);
+    // Blue ambient light in the upper left
+    DrawRect(renderer, 0, 0, 620, 380, {0, 76, 210, 24}, true);
     // خط ضوئي سماوي خفيف في أسفل الشاشة
     DrawRect(renderer, 0, SCREEN_HEIGHT - 8, SCREEN_WIDTH, 8, {0, 242, 254, 160}, true);
 
@@ -174,7 +236,7 @@ void RenderOrbisBackground(SDL_Renderer* renderer, const GameItem* selected_game
     for (int i = 0; i < 4; ++i) {
         const int x = static_cast<int>((tick / 22 + i * 510) % (SCREEN_WIDTH + 300)) - 300;
         DrawRect(renderer, x, 170 + i * 185, 250, 3, {0, 210, 255, 24}, true);
-        DrawRect(renderer, x + 90, 172 + i * 185, 90, 2, {150, 110, 255, 22}, true);
+        DrawRect(renderer, x + 90, 172 + i * 185, 90, 2, {0, 130, 255, 22}, true);
     }
 }
 
@@ -190,7 +252,7 @@ void RenderTopBar(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& t
 
     // Store mark.
     DrawRect(renderer, SCREEN_WIDTH - 130, 28, 60, 60, {0, 114, 255, 255}, true);
-    DrawRect(renderer, SCREEN_WIDTH - 118, 40, 36, 36, {139, 92, 246, 220}, true);
+    DrawRect(renderer, SCREEN_WIDTH - 118, 40, 36, 36, {0, 120, 255, 220}, true);
 
     // Main navigation.
     int start_x = 120;
@@ -199,7 +261,7 @@ void RenderTopBar(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& t
     int gap = 18;
 
     SDL_Color cyan = theme.primary;
-    SDL_Color purple = {139, 92, 246, 255};
+    SDL_Color purple = {0, 120, 255, 255};
 
     for (int i = 0; i < 4; i++) {
         int x = start_x + i * (tab_w + gap);
@@ -235,8 +297,12 @@ static void RenderSearchPanel(SDL_Renderer* renderer, const StoreUI& ui, Languag
         DrawText(renderer, x + 1320, y + 17, ui.downloadable_only ? "SQUARE: PKG ONLY" : "SQUARE: ALL TITLES", 1,
                  ui.downloadable_only ? SDL_Color{100,235,185,255} : SDL_Color{145,175,205,255});
     }
-    if (lang == LANG_AR && !ui.search_query.empty())
-        DrawText(renderer, x + 1010, y + 15, ui.search_query, 2, {255,255,255,255});
+    if (lang == LANG_AR && !ui.search_query.empty()) {
+        const bool ascii_query = std::all_of(ui.search_query.begin(), ui.search_query.end(),
+            [](unsigned char ch) { return ch < 0x80; });
+        if (ascii_query) DrawText(renderer, x + 1010, y + 15, ui.search_query, 2, {255,255,255,255});
+        else DrawArabicAsset(renderer, "ui_search_query_active", x + 1010, y + 8, 420, 38);
+    }
 
     if (!ui.search_active) return;
     DrawRect(renderer, 130, 690, SCREEN_WIDTH - 260, 310, {3, 7, 16, 245}, true);
@@ -276,11 +342,21 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
         DrawRect(renderer,300,330,SCREEN_WIDTH-600,260,{12,20,36,225},true);
         DrawRect(renderer,300,330,SCREEN_WIDTH-600,260,{0,190,255,110},false);
         if (ui.current_tab == 1) {
-            DrawText(renderer,360,405,"NO VERIFIED APPS AVAILABLE",4,{245,248,255,255});
-            DrawText(renderer,360,490,"ONLY APPS VERIFIED FOR FIRMWARE 13.50 ARE SHOWN",2,{145,190,225,255});
+            if (lang == LANG_AR) {
+                DrawArabicAsset(renderer,"ui_no_verified_apps",360,405,1200,72);
+                DrawArabicAsset(renderer,"ui_apps_firmware_note",360,490,1200,58);
+            } else {
+                DrawText(renderer,360,405,"NO VERIFIED APPS AVAILABLE",4,{245,248,255,255});
+                DrawText(renderer,360,490,"ONLY APPS VERIFIED FOR FIRMWARE 13.50 ARE SHOWN",2,{145,190,225,255});
+            }
         } else {
-            DrawText(renderer,430,405,"NO TITLES FOUND",5,{245,248,255,255});
-            DrawText(renderer,430,490,"CHECK YOUR SEARCH OR CONNECTION",2,{145,190,225,255});
+            if (lang == LANG_AR) {
+                DrawArabicAsset(renderer,"ui_no_titles_found",430,405,1050,72);
+                DrawArabicAsset(renderer,"ui_search_or_connection_note",430,490,1050,58);
+            } else {
+                DrawText(renderer,430,405,"NO TITLES FOUND",5,{245,248,255,255});
+                DrawText(renderer,430,490,"CHECK YOUR SEARCH OR CONNECTION",2,{145,190,225,255});
+            }
         }
         return;
     }
@@ -298,9 +374,10 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
         DrawRect(renderer,x+5,y+8,card_w,card_h,{0,0,0,125},true);
         DrawRect(renderer,x,y,card_w,card_h,selected?SDL_Color{16,30,52,250}:SDL_Color{10,17,31,242},true);
         DrawRect(renderer,x+1,y+1,card_w-2,card_h-2,{255,255,255,selected?Uint8(62):Uint8(24)},false);
-        const int art_w = cover_size == COVER_SMALL ? 110 : (cover_size == COVER_LARGE ? 138 : 126);
-        const int art_h = cover_size == COVER_SMALL ? 160 : (cover_size == COVER_LARGE ? 202 : 184);
-        const SDL_Rect art={x+14,y+18,art_w,art_h};
+        // Center the complete cover above its title.
+        const int art_w = cover_size == COVER_SMALL ? 126 : (cover_size == COVER_LARGE ? 176 : 150);
+        const int art_h = cover_size == COVER_SMALL ? 164 : (cover_size == COVER_LARGE ? 202 : 184);
+        const SDL_Rect art={x+(card_w-art_w)/2,y+10+(202-art_h)/2,art_w,art_h};
         DrawRect(renderer,art.x-3,art.y-3,art.w+6,art.h+6,{3,7,14,255},true);
         SDL_Texture* cover=nullptr;
         auto it=cache.find(game.id);
@@ -311,21 +388,21 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
             if(surface){cover=SDL_CreateTextureFromSurface(renderer,surface);SDL_FreeSurface(surface);if(cover)cache[game.id]=cover;}
         }
         if(cover) DrawCoverFit(renderer,cover,art);
-        else {DrawRect(renderer,art.x,art.y,art.w,art.h,{22,35,58,255},true);DrawText(renderer,art.x+12,art.y+84,"HASHWA",2,{110,190,230,255});}
+        else {DrawRect(renderer,art.x,art.y,art.w,art.h,{22,35,58,255},true);DrawText(renderer,art.x+12,art.y+art.h/2,"HASHWA",2,{110,190,230,255});}
         DrawRect(renderer,art.x,art.y,art.w,art.h,{255,255,255,45},false);
-        const int info_x=x+28+art_w, info_w=card_w-art_w-42;
-        if(lang==LANG_AR) DrawArabicAsset(renderer,game.id+"_cardtitle",info_x,y+18,info_w,44);
-        else DrawText(renderer,info_x,y+24,game.title_en.substr(0,12),2,{250,252,255,255});
-        DrawRect(renderer,info_x,y+68,info_w,1,{255,255,255,40},true);
-        DrawText(renderer,info_x,y+84,"ID "+game.id.substr(0,15),1,{130,185,220,255});
-        DrawText(renderer,info_x,y+108,"VERSION "+game.version.substr(0,10),1,{190,205,225,255});
-        DrawText(renderer,info_x,y+132,"SIZE "+game.size.substr(0,12),1,{190,205,225,255});
-        DrawText(renderer,info_x,y+156,game.category.substr(0,17),1,{150,190,220,255});
-        const bool available=!game.base_pkg.empty();
-        DrawRect(renderer,x+14,y+220,card_w-28,1,{255,255,255,32},true);
-        DrawRect(renderer,x+16,y+238,9,9,available?SDL_Color{16,185,129,245}:SDL_Color{110,120,140,200},true);
-        DrawText(renderer,x+34,y+235,available?"PACKAGE AVAILABLE":"INFO ONLY",1,available?SDL_Color{120,235,190,255}:SDL_Color{155,165,180,255});
-        DrawText(renderer,x+16,y+274,"CROSS  VIEW DETAILS",1,{135,175,210,255});
+        if(lang==LANG_AR) DrawArabicAsset(renderer,game.id+"_cardtitle",x+12,y+218,card_w-24,42);
+        else {
+            const std::string title=game.title_en.substr(0,23);
+            DrawText(renderer,x+std::max(12,(card_w-static_cast<int>(title.size())*12)/2),y+230,title,2,{250,252,255,255});
+        }
+        const bool available=!game.base_pkg.empty() || !game.update_pkg.empty() ||
+            std::any_of(game.dlcs.begin(),game.dlcs.end(),[](const DlcItem& dlc){return !dlc.url.empty();});
+        DrawRect(renderer,x+14,y+263,card_w-28,1,{255,255,255,32},true);
+        DrawRect(renderer,x+16,y+278,9,9,available?SDL_Color{16,185,129,245}:SDL_Color{110,120,140,200},true);
+        if(lang==LANG_AR) DrawArabicAsset(renderer,available?"ui_available":"ui_not_listed",x+34,y+268,card_w-58,28);
+        else DrawText(renderer,x+34,y+276,available?"PACKAGE AVAILABLE":"INFO ONLY",1,available?SDL_Color{120,235,190,255}:SDL_Color{155,165,180,255});
+        if(lang==LANG_AR) DrawArabicAsset(renderer,"ui_card_details",x+16,y+294,card_w-32,24);
+        else DrawText(renderer,x+16,y+300,"CROSS  VIEW DETAILS",1,{135,175,210,255});
         if(selected){
             const Uint8 pulse=static_cast<Uint8>(185+(std::sin(tick*0.006)+1.0)*35.0);
             DrawNeonGlow(renderer,x,y,card_w,card_h,SDL_Color{theme.primary.r,theme.primary.g,theme.primary.b,pulse},SDL_Color{115,90,245,230});
@@ -333,7 +410,13 @@ void RenderGamesGrid(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor
         }
     }
     const int pages=(static_cast<int>(games.size())+page_size-1)/page_size;
-    DrawText(renderer,SCREEN_WIDTH-260,SCREEN_HEIGHT-96,"PAGE "+std::to_string(first/page_size+1)+" / "+std::to_string(pages),2,{150,190,220,255});
+    if (lang == LANG_AR) {
+        DrawArabicAsset(renderer,"ui_page_label",SCREEN_WIDTH-470,SCREEN_HEIGHT-100,180,42);
+        DrawText(renderer,SCREEN_WIDTH-275,SCREEN_HEIGHT-96,
+                 std::to_string(first/page_size+1)+" / "+std::to_string(pages),2,{150,190,220,255});
+    } else {
+        DrawText(renderer,SCREEN_WIDTH-260,SCREEN_HEIGHT-96,"PAGE "+std::to_string(first/page_size+1)+" / "+std::to_string(pages),2,{150,190,220,255});
+    }
 }
 // رسم نافذة التفاصيل السينمائية (Cinematic Modal) عند الضغط على X
 void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const GameItem& game, int selected_option, Language lang) {
@@ -343,7 +426,7 @@ void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const
     int mx = 220, my = 140, mw = SCREEN_WIDTH - 440, mh = SCREEN_HEIGHT - 280;
     // جسم النافذة السينمائية
     DrawRect(renderer, mx, my, mw, mh, {9, 13, 26, 245}, true);
-    DrawNeonGlow(renderer, mx, my, mw, mh, {0, 242, 254, 255}, {139, 92, 246, 255});
+    DrawNeonGlow(renderer, mx, my, mw, mh, {0, 242, 254, 255}, {0, 120, 255, 255});
 
     // Large game artwork on the details panel.
     DrawRect(renderer, mx + mw - 380, my + 50, 320, 440, {15, 22, 40, 255}, true);
@@ -380,27 +463,32 @@ void RenderCinematicModal(SDL_Renderer* renderer, const ThemeColor& theme, const
     }
 
     const bool is_app = game.item_type == "app";
-    const char* labels[3] = {"BASE GAME", "GAME UPDATE", "DLC / ADD-ONS"};
-    const char* arabic_actions[3] = {"ui_action_base", "ui_action_update", "ui_action_dlc"};
-    const int action_count = is_app ? 1 : 3;
-    for (int i = 0; i < action_count; i++) {
-        int ry = my + 335 + i * 105;
-        const bool selected = (i == selected_option) || (i == 2 && selected_option >= 2);
-        DrawRect(renderer, mx + 60, ry, mw - 500, 82, selected ? SDL_Color{20,55,92,220} : SDL_Color{255,255,255,16}, true);
-        DrawRect(renderer, mx + 60, ry, mw - 500, 82, selected ? SDL_Color{0,242,254,220} : SDL_Color{255,255,255,35}, false);
-        if (lang == LANG_AR) DrawArabicAsset(renderer, is_app ? "ui_action_app" : arabic_actions[i], mx + 90, ry + 8, mw - 690, 62);
-        else DrawText(renderer, mx + 90, ry + 25, is_app ? "DOWNLOAD APP" : labels[i], 3, {255,255,255,255});
-        if (i == 2 && !game.dlcs.empty()) {
-            const int dlc_index = std::max(0, std::min(selected_option - 2, static_cast<int>(game.dlcs.size()) - 1));
-            const std::string dlc_name = game.dlcs[dlc_index].name_en.empty() ? game.dlcs[dlc_index].name_ar : game.dlcs[dlc_index].name_en;
-            DrawText(renderer, mx + 90, ry + 54, dlc_name.substr(0, 28), 2, {170,205,235,255});
+    const int count = is_app ? 1 : 2 + static_cast<int>(game.dlcs.size());
+    // Keep the focused row visible; every DLC has its own selectable row.
+    const int first = std::max(0, std::min(selected_option - 2, count - 3));
+    for (int row = 0; row < 3 && first + row < count; ++row) {
+        const int i = first + row;
+        const int ry = my + 425 + row * 92;
+        const bool selected = i == selected_option;
+        const bool available = i == 0 ? !game.base_pkg.empty() :
+            i == 1 ? !game.update_pkg.empty() : !game.dlcs[i - 2].url.empty();
+        DrawRect(renderer, mx + 60, ry, mw - 500, 78, selected ? SDL_Color{20,55,92,245} : SDL_Color{19,28,47,235}, true);
+        DrawRect(renderer, mx + 60, ry, mw - 500, 78, selected ? SDL_Color{0,205,255,255} : SDL_Color{75,95,125,140}, false);
+        DrawRect(renderer, mx + 70, ry + 12, 5, 54, selected ? SDL_Color{0,205,255,255} : SDL_Color{65,80,105,180}, true);
+        if (lang == LANG_AR) {
+            const char* asset = is_app ? "ui_action_app" : i == 0 ? "ui_action_base" : i == 1 ? "ui_action_update" : "ui_action_dlc";
+            DrawArabicAsset(renderer, asset, mx + 90, ry + 5, 460, 62);
+        } else {
+            const std::string label = is_app ? "DOWNLOAD APP" : i == 0 ? "BASE GAME" : i == 1 ? "GAME UPDATE" : "DLC " + std::to_string(i - 1);
+            DrawText(renderer, mx + 90, ry + 22, label, 3, {245,250,255,255});
         }
-        const bool available = (i == 0) ? !game.base_pkg.empty() :
-                               (i == 1) ? !game.update_pkg.empty() : !game.dlcs.empty();
-        if (lang == LANG_AR) DrawArabicAsset(renderer, available ? "ui_available" : "ui_not_listed", mx + mw - 620, ry + 12, 260, 58);
-        else DrawText(renderer, mx + mw - 650, ry + 30, available ? "AVAILABLE" : "NOT LISTED", 2,
+        if (i >= 2) {
+            const std::string number = std::to_string(i - 1);
+            DrawText(renderer, mx + 550, ry + 24, number, 2, {160,220,255,255});
+        }
+        if (lang == LANG_AR) DrawArabicAsset(renderer, available ? "ui_available" : "ui_not_listed", mx + mw - 620, ry + 10, 260, 58);
+        else DrawText(renderer, mx + mw - 650, ry + 25, available ? "AVAILABLE" : "NOT LISTED", 2,
                       available ? SDL_Color{80,230,170,255} : SDL_Color{150,155,170,255});
-        DrawRect(renderer, mx + 80, ry + 16, 8, 50, selected ? SDL_Color{0,242,254,255} : SDL_Color{100,110,130,180}, true);
     }
 }
 
@@ -409,9 +497,11 @@ void RenderFooterBar(SDL_Renderer* renderer, Language lang) {
     DrawRect(renderer, 0, SCREEN_HEIGHT - 64, SCREEN_WIDTH, 64, {5, 8, 18, 220}, true);
     DrawRect(renderer, 0, SCREEN_HEIGHT - 65, SCREEN_WIDTH, 1, {255, 255, 255, 35}, true);
     if (lang == LANG_AR) {
-        DrawArabicAsset(renderer, "ui_footer_select", 100, SCREEN_HEIGHT - 60, 280, 54);
-        DrawArabicAsset(renderer, "ui_footer_back", 430, SCREEN_HEIGHT - 60, 280, 54);
-        DrawArabicAsset(renderer, "ui_footer_tabs", 760, SCREEN_HEIGHT - 60, 420, 54);
+        DrawArabicAsset(renderer, "ui_footer_select", 80, SCREEN_HEIGHT - 60, 250, 54);
+        DrawArabicAsset(renderer, "ui_footer_back", 350, SCREEN_HEIGHT - 60, 250, 54);
+        DrawArabicAsset(renderer, "ui_footer_search", 620, SCREEN_HEIGHT - 60, 230, 54);
+        DrawArabicAsset(renderer, "ui_footer_filter", 870, SCREEN_HEIGHT - 60, 430, 54);
+        DrawArabicAsset(renderer, "ui_footer_tabs", 1320, SCREEN_HEIGHT - 60, 420, 54);
     } else {
         DrawText(renderer, 80, SCREEN_HEIGHT - 44, "CROSS: OPEN / SELECT", 2, {210,220,235,255});
         DrawText(renderer, 430, SCREEN_HEIGHT - 44, "CIRCLE: BACK", 2, {210,220,235,255});
@@ -431,11 +521,16 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
     RenderTopBar(renderer, ui, theme, lang);
 
     if (ui.current_tab == 0 || ui.current_tab == 1) {
-        RenderSearchPanel(renderer, ui, lang);
         RenderGamesGrid(renderer, ui, theme, cover_size, active_items, lang);
+        // Draw the keyboard last so catalogue cards cannot cover its keys.
+        RenderSearchPanel(renderer, ui, lang);
     } else if (ui.current_tab == 2) {
-        DrawRect(renderer, 120, 200, SCREEN_WIDTH - 240, 500, {15, 21, 38, 200}, true);
-        DrawNeonGlow(renderer, 120, 200, SCREEN_WIDTH - 240, 500, {0, 242, 254, 255}, {0, 114, 255, 255});
+        // Layered download workspace with a distinct header and file area.
+        DrawRect(renderer, 120, 200, SCREEN_WIDTH - 240, 680, {8, 16, 32, 242}, true);
+        DrawRect(renderer, 120, 200, SCREEN_WIDTH - 240, 5, {0, 185, 255, 255}, true);
+        DrawRect(renderer, 145, 610, SCREEN_WIDTH - 290, 235, {16, 30, 52, 230}, true);
+        DrawRect(renderer, 145, 610, 5, 235, {0, 185, 255, 255}, true);
+        DrawNeonGlow(renderer, 120, 200, SCREEN_WIDTH - 240, 680, {0, 242, 254, 255}, {0, 114, 255, 255});
         if (lang == LANG_AR) {
             DrawArabicAsset(renderer, "ui_downloads_title", 170, 240, 1120, 76);
             DrawArabicAsset(renderer, "ui_downloads_path", 170, 320, 1120, 76);
@@ -458,6 +553,12 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
         } else {
             DrawText(renderer, 170, 485, download_status.substr(0, 90), 2, {160,210,240,255});
         }
+        // Show saved files without implying that they are installed.
+        if (lang == LANG_EN) DrawText(renderer, 175, 630, "SAVED FILES", 3, {160,220,255,255});
+        for (size_t i = 0; i < downloaded_packages.size() && i < 3; ++i) {
+            const std::string name = downloaded_packages[i];
+            DrawText(renderer, 175, 675 + static_cast<int>(i) * 48, name.substr(0, 85), 2, {220,232,245,255});
+        }
         // Draw a real percentage bar only when the HTTP response supplied a known content length.
         const size_t percent_pos = download_status.find('%');
         if (download_status.find("Downloading:") != std::string::npos && percent_pos != std::string::npos) {
@@ -476,28 +577,46 @@ void RenderStoreUI(SDL_Renderer* renderer, const StoreUI& ui, const ThemeColor& 
     } else if (ui.current_tab == 3) {
         DrawRect(renderer,120,178,SCREEN_WIDTH-240,650,{8,14,27,238},true);
         DrawRect(renderer,120,178,SCREEN_WIDTH-240,650,{0,190,255,95},false);
-        DrawText(renderer,170,220,"SYSTEM SETTINGS",4,{250,252,255,255});
-        DrawText(renderer,170,282,"Use the D-pad to select and adjust each option.",2,{145,185,220,255});
-        // Horizontal settings cards: both configurable options stay on one row.
-        const int card_y=390, card_h=230, card_gap=28;
-        const int card_x[2]={170, 170 + (SCREEN_WIDTH-340-card_gap)/2 + card_gap};
-        const int card_w=(SCREEN_WIDTH-340-card_gap)/2;
-        const std::string values[2]={
-            cover_size==COVER_SMALL?"SMALL":(cover_size==COVER_LARGE?"LARGE":"MEDIUM"),
-            theme.name_en
+        if (lang == LANG_AR) {
+            DrawArabicAsset(renderer,"ui_settings_title",170,205,650,64);
+        } else {
+            DrawText(renderer,170,220,"SYSTEM SETTINGS",4,{250,252,255,255});
+            DrawText(renderer,170,282,"Use the D-pad to select and adjust each option.",2,{145,185,220,255});
+        }
+        // Three equally sized horizontal cards: cover size, accent theme, and language.
+        const int card_y=390, card_h=230, card_gap=24, card_start=150;
+        const int card_w=(SCREEN_WIDTH-300-card_gap*2)/3;
+        const int card_x[3]={card_start,card_start+card_w+card_gap,card_start+2*(card_w+card_gap)};
+        const char* labels_en[3]={"GAME COVER SIZE","ACCENT COLOR THEME","INTERFACE LANGUAGE"};
+        const std::string cover_value=cover_size==COVER_SMALL?"SMALL":(cover_size==COVER_LARGE?"LARGE":"MEDIUM");
+        const std::string theme_value=theme.name_en;
+        const std::string language_value=lang==LANG_AR?"ARABIC":"ENGLISH";
+        const std::string values_en[3]={cover_value,theme_value,language_value};
+        const char* labels_ar[3]={"ui_settings_cover","ui_settings_theme","ui_settings_language"};
+        const char* values_ar[3]={
+            cover_size==COVER_SMALL?"ui_value_cover_small":(cover_size==COVER_LARGE?"ui_value_cover_large":"ui_value_cover_medium"),
+            theme.name_ar=="أزرق بلايستيشن"?"ui_value_theme_0":(theme.name_ar=="أحمر ناري"?"ui_value_theme_1":(theme.name_ar=="بنفسجي ملكي"?"ui_value_theme_2":(theme.name_ar=="أخضر زمردي"?"ui_value_theme_3":"ui_value_theme_4"))),
+            lang==LANG_AR?"ui_value_language_ar":"ui_value_language_en"
         };
-        const char* labels[2]={"GAME COVER SIZE","ACCENT COLOR THEME"};
-        for(int i=0;i<2;++i){
+        for(int i=0;i<3;++i){
             const bool active=ui.selected_setting_idx==i;
             DrawRect(renderer,card_x[i],card_y,card_w,card_h,active?SDL_Color{18,55,88,245}:SDL_Color{255,255,255,12},true);
             DrawRect(renderer,card_x[i],card_y,card_w,card_h,active?SDL_Color{theme.primary.r,theme.primary.g,theme.primary.b,220}:SDL_Color{255,255,255,38},false);
-            DrawText(renderer,card_x[i]+30,card_y+34,labels[i],3,{235,242,252,255});
-            DrawText(renderer,card_x[i]+30,card_y+88,"LEFT / RIGHT TO CHANGE",2,{135,185,220,255});
-            DrawText(renderer,card_x[i]+30,card_y+150,"< "+values[i]+" >",4,active?SDL_Color{90,225,255,255}:SDL_Color{220,230,245,255});
+            if(lang==LANG_AR) {
+                DrawArabicAsset(renderer,labels_ar[i],card_x[i]+24,card_y+28,card_w-48,60);
+                DrawArabicAsset(renderer,values_ar[i],card_x[i]+24,card_y+126,card_w-48,68);
+            } else {
+                DrawText(renderer,card_x[i]+24,card_y+34,labels_en[i],2,{235,242,252,255});
+                DrawText(renderer,card_x[i]+24,card_y+88,"UP / DOWN TO CHANGE",1,{135,185,220,255});
+                DrawText(renderer,card_x[i]+24,card_y+150,"< "+values_en[i]+" >",3,active?SDL_Color{90,225,255,255}:SDL_Color{220,230,245,255});
+            }
             if(active) DrawNeonGlow(renderer,card_x[i],card_y,card_w,card_h,SDL_Color{0,205,255,220},SDL_Color{120,90,245,180});
         }
-        DrawText(renderer,170,680,"UP / DOWN: FOCUS CARD     LEFT / RIGHT: CHANGE VALUE",2,{160,195,225,255});
-        DrawText(renderer,170,730,"L1 / R1: SWITCH PAGE     SETTINGS ARE SAVED AUTOMATICALLY",2,{160,195,225,255});
+        if(lang==LANG_AR) DrawArabicAsset(renderer,"ui_settings_controls",170,680,1450,72);
+        else {
+            DrawText(renderer,170,680,"LEFT / RIGHT: FOCUS CARD     UP / DOWN: CHANGE VALUE",2,{160,195,225,255});
+            DrawText(renderer,170,730,"L1 / R1: SWITCH PAGE     SETTINGS ARE SAVED AUTOMATICALLY",2,{160,195,225,255});
+        }
     }
 
     if (ui.show_game_modal) {

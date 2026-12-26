@@ -57,6 +57,8 @@ int sceBgftServiceDownloadStartTask(int taskId);
 static SDL_AudioDeviceID g_ui_audio = 0;
 static void PlayUiTone(int frequency = 720, int duration_ms = 38) {
     if (!g_ui_audio) return;
+    // Do not accumulate delayed sounds during held-direction repeats.
+    if (SDL_GetQueuedAudioSize(g_ui_audio) > 2205) SDL_ClearQueuedAudio(g_ui_audio);
     const int sample_rate = 22050;
     const int samples = sample_rate * duration_ms / 1000;
     std::vector<Sint16> pcm(samples);
@@ -101,7 +103,7 @@ static int ModalOptionCount(const std::vector<GameItem>& items, int selected_ind
     if (items.empty() || selected_index < 0 || selected_index >= static_cast<int>(items.size())) return 1;
     const GameItem& item = items[selected_index];
     if (item.item_type == "app") return 1;
-    return 2 + std::max(1, static_cast<int>(item.dlcs.size()));
+    return 2 + static_cast<int>(item.dlcs.size());
 }
 
 static int g_net_pool = -1;
@@ -141,6 +143,10 @@ static bool InitializeNetwork() {
     set_auto_redirect(g_http_template, 1);
     sceHttpSetConnectTimeOut(g_http_template, 20000000);
     sceHttpSetSendTimeOut(g_http_template, 30000000);
+    // The OpenOrbis header leaves this export unprototyped; bind its documented ABI explicitly.
+    using HttpSetRecvTimeOutFn = int32_t (*)(int32_t, uint32_t);
+    const auto set_recv_timeout = reinterpret_cast<HttpSetRecvTimeOutFn>(&sceHttpSetRecvTimeOut);
+    set_recv_timeout(g_http_template, 30000000);
     return true;
 }
 
@@ -208,9 +214,142 @@ static bool HttpDownloadFile(const std::string& url, const std::string& output_p
     return success;
 }
 
-// تحميل ملفات PKG يستخدم اتصال المكتبة نفسه بعد تهيئته.
+static std::string ExtractHtmlAttribute(const std::string& tag, const std::string& attribute) {
+    const std::string lower = LowerAscii(tag);
+    size_t pos = 0;
+    while ((pos = lower.find(attribute, pos)) != std::string::npos) {
+        size_t cursor = pos + attribute.size();
+        while (cursor < tag.size() && std::isspace(static_cast<unsigned char>(tag[cursor]))) ++cursor;
+        if (cursor >= tag.size() || tag[cursor] != '=') { pos = cursor; continue; }
+        ++cursor;
+        while (cursor < tag.size() && std::isspace(static_cast<unsigned char>(tag[cursor]))) ++cursor;
+        if (cursor >= tag.size() || (tag[cursor] != 34 && tag[cursor] != 39)) return std::string();
+        const char quote = tag[cursor++];
+        const size_t end = tag.find(quote, cursor);
+        return end == std::string::npos ? std::string() : tag.substr(cursor, end - cursor);
+    }
+    return std::string();
+}
+
+static std::string ExtractHtmlInputValue(const std::string& html, const std::string& name) {
+    size_t pos = 0;
+    while ((pos = html.find("<input", pos)) != std::string::npos) {
+        const size_t end = html.find('>', pos);
+        if (end == std::string::npos) break;
+        const std::string tag = html.substr(pos, end - pos + 1);
+        if (LowerAscii(ExtractHtmlAttribute(tag, "name")) == LowerAscii(name))
+            return ExtractHtmlAttribute(tag, "value");
+        pos = end + 1;
+    }
+    return std::string();
+}
+
+static std::string GetUrlQueryValue(const std::string& url, const std::string& name) {
+    const size_t query_start = url.find('?');
+    if (query_start == std::string::npos) return std::string();
+    size_t pos = query_start + 1;
+    while (pos <= url.size()) {
+        const size_t end = url.find('&', pos);
+        const std::string pair = url.substr(pos, end == std::string::npos ? std::string::npos : end - pos);
+        const size_t equals = pair.find('=');
+        if (equals != std::string::npos && pair.substr(0, equals) == name)
+            return pair.substr(equals + 1);
+        if (end == std::string::npos) break;
+        pos = end + 1;
+    }
+    return std::string();
+}
+
+static std::string EncodeUrlQueryValue(const std::string& value) {
+    static const char hex[] = "0123456789ABCDEF";
+    std::string encoded;
+    for (unsigned char ch : value) {
+        if (std::isalnum(ch) || ch == '-' || ch == '_' || ch == '.' || ch == '~') {
+            encoded.push_back(static_cast<char>(ch));
+        } else {
+            encoded.push_back('%');
+            encoded.push_back(hex[ch >> 4]);
+            encoded.push_back(hex[ch & 0x0f]);
+        }
+    }
+    return encoded;
+}
+
+// Google Drive may return an HTML virus-scan confirmation page before the real PKG.
+// Extract its hidden confirm/uuid fields and retry the same download as a direct file.
+static std::string BuildGoogleDriveConfirmationUrl(const std::string& original_url,
+                                                    const std::string& html) {
+    if (original_url.find("drive.google.com") == std::string::npos &&
+        original_url.find("drive.usercontent.google.com") == std::string::npos)
+        return std::string();
+    const std::string file_id = GetUrlQueryValue(original_url, "id");
+    std::string confirm = ExtractHtmlInputValue(html, "confirm");
+    std::string uuid = ExtractHtmlInputValue(html, "uuid");
+    if (confirm.empty()) {
+        const size_t marker = html.find("confirm=");
+        if (marker != std::string::npos) {
+            const size_t start = marker + 8;
+            size_t end = start;
+            while (end < html.size() && html[end] != '&' && html[end] != 34 &&
+                   html[end] != 39 && html[end] != '<') ++end;
+            confirm = html.substr(start, end - start);
+            const std::string amp = "&amp;";
+            if (confirm.size() >= 4 && confirm.compare(confirm.size() - 4, 4, amp) == 0)
+                confirm.resize(confirm.size() - 4);
+        }
+    }
+    if (file_id.empty() || confirm.empty()) return std::string();
+    std::string confirmed = "https://drive.usercontent.google.com/download?id=" +
+        EncodeUrlQueryValue(file_id) + "&export=download&confirm=" + EncodeUrlQueryValue(confirm);
+    if (!uuid.empty()) confirmed += "&uuid=" + EncodeUrlQueryValue(uuid);
+    return confirmed;
+}
+
+static bool IsValidPkgFile(const std::string& path) {
+    struct stat info = {};
+    if (stat(path.c_str(), &info) != 0 || info.st_size < 0x438) return false;
+    std::ifstream file(path.c_str(), std::ios::binary);
+    unsigned char magic[4] = {};
+    file.read(reinterpret_cast<char*>(magic), sizeof(magic));
+    return file.gcount() == 4 && magic[0] == 0x7f && magic[1] == 0x43 &&
+           magic[2] == 0x4e && magic[3] == 0x54;
+}
+
+// Download to a temporary path, validate the PS4 PKG signature, then atomically publish it.
+// A failed or interrupted transfer must never leave a partial .pkg that looks installable.
 bool DownloadPkgFile(const std::string& url, const std::string& output_path, const std::string& display_name) {
-    return HttpDownloadFile(url, output_path, display_name);
+    const std::string temporary_path = output_path + ".part";
+    remove(temporary_path.c_str());
+    if (!HttpDownloadFile(url, temporary_path, display_name)) {
+        remove(temporary_path.c_str());
+        return false;
+    }
+
+    if (!IsValidPkgFile(temporary_path)) {
+        std::ifstream response_file(temporary_path.c_str(), std::ios::binary);
+        std::string response_html;
+        if (response_file.is_open()) {
+            response_html.resize(2 * 1024 * 1024);
+            response_file.read(&response_html[0], static_cast<std::streamsize>(response_html.size()));
+            response_html.resize(static_cast<size_t>(response_file.gcount()));
+        }
+        const std::string confirmed_url = BuildGoogleDriveConfirmationUrl(url, response_html);
+        remove(temporary_path.c_str());
+        if (confirmed_url.empty() || !HttpDownloadFile(confirmed_url, temporary_path, display_name)) {
+            remove(temporary_path.c_str());
+            return false;
+        }
+    }
+
+    if (!IsValidPkgFile(temporary_path)) {
+        remove(temporary_path.c_str());
+        return false;
+    }
+    if (std::rename(temporary_path.c_str(), output_path.c_str()) != 0) {
+        remove(temporary_path.c_str());
+        return false;
+    }
+    return true;
 }
 
 // تثبيت PKG عبر خدمة النظام BGFT مثل مثبت GoldHEN؛ لا يحذف أي تطبيق موجود.
@@ -269,14 +408,40 @@ bool InstallPkgOnPS4(const std::string& pkg_path, const std::string& display_nam
     // BGFT runs outside the app sandbox: /data maps to /user/data for the system service.
     std::string system_path = pkg_path;
     if (system_path.compare(0, 6, "/data/") == 0) system_path = "/user" + system_path;
+    // BGFT requires the package content ID from the PKG header, not an empty placeholder.
+    // PS4 PKG header stores the fixed-width content ID at byte offset 0x40 (length 0x24).
+    char package_content_id[0x25] = {};
+    std::ifstream content_id_file(pkg_path.c_str(), std::ios::binary);
+    content_id_file.seekg(0x40, std::ios::beg);
+    content_id_file.read(package_content_id, 0x24);
+    if (content_id_file.gcount() != 0x24) {
+        error = "Could not read package content ID";
+        return false;
+    }
+    package_content_id[0x24] = '\0';
+    std::string content_id(package_content_id, 0x24);
+    while (!content_id.empty() && (content_id.back() == '\0' || content_id.back() == ' '))
+        content_id.pop_back();
+    if (content_id.empty()) {
+        error = "Package content ID is empty";
+        return false;
+    }
+    for (unsigned char ch : content_id) {
+        if (ch < 0x20 || ch > 0x7e) {
+            error = "Package content ID contains invalid characters";
+            return false;
+        }
+    }
+
     BgftDownloadParamEx params = {};
     params.slot = 0;
     params.param.entitlementType = 5;
-    params.param.id = "";
+    params.param.id = content_id.c_str();
     params.param.contentUrl = system_path.c_str();
     params.param.contentName = display_name.c_str();
-    params.param.option = 0x2; // invisible local-copy task; system install notification remains visible
+    params.param.iconPath = "";
     params.param.playgoScenarioId = "0";
+    params.param.option = 0x8; // ORBIS_BGFT_TASK_OPT_FORCE_UPDATE for local package installation
     int task_id = -1;
     rc = sceBgftServiceIntDownloadRegisterTaskByStorageEx(&params, &task_id);
     if (static_cast<unsigned int>(rc) == 0x80990088u || static_cast<unsigned int>(rc) == 0x80990015u) {
@@ -308,6 +473,8 @@ struct DownloadTaskData {
 };
 static pthread_mutex_t g_download_mutex = PTHREAD_MUTEX_INITIALIZER;
 static bool g_download_active = false;
+static pthread_t g_download_thread;
+static bool g_download_thread_valid = false;
 static std::string g_download_status = "Ready";
 
 static void SetDownloadStatus(const std::string& status) {
@@ -347,7 +514,7 @@ static void* DownloadInstallWorker(void* opaque) {
         else
             SetDownloadStatus("Downloaded, install not started: " + error);
     } else {
-        remove(task->path.c_str());
+        // DownloadPkgFile uses a .part file and atomic rename; preserve any previous valid PKG.
         SetDownloadStatus("Download failed or incomplete - check source and internet");
     }
     pthread_mutex_lock(&g_download_mutex);
@@ -358,6 +525,23 @@ static void* DownloadInstallWorker(void* opaque) {
 }
 
 static bool StartDownloadAndInstall(const std::string& url, const std::string& path, const std::string& title) {
+    // Reap the previous completed worker before replacing its pthread handle.
+    pthread_t previous_thread;
+    bool join_previous = false;
+    pthread_mutex_lock(&g_download_mutex);
+    if (g_download_active) {
+        g_download_status = "A download is already running";
+        pthread_mutex_unlock(&g_download_mutex);
+        return false;
+    }
+    if (g_download_thread_valid) {
+        previous_thread = g_download_thread;
+        g_download_thread_valid = false;
+        join_previous = true;
+    }
+    pthread_mutex_unlock(&g_download_mutex);
+    if (join_previous) pthread_join(previous_thread, nullptr);
+
     pthread_mutex_lock(&g_download_mutex);
     if (g_download_active) {
         g_download_status = "A download is already running";
@@ -379,7 +563,10 @@ static bool StartDownloadAndInstall(const std::string& url, const std::string& p
         pthread_mutex_unlock(&g_download_mutex);
         return false;
     }
-    pthread_detach(thread);
+    pthread_mutex_lock(&g_download_mutex);
+    g_download_thread = thread;
+    g_download_thread_valid = true;
+    pthread_mutex_unlock(&g_download_mutex);
     return true;
 }
 
@@ -424,11 +611,41 @@ int main(int argc, char* argv[]) {
     }
     std::vector<GameItem> games, apps;
     if (network_ready) {
-        const bool catalog_reachable = HttpDownloadFile(
-            URL_GAMES_JSON, "/data/HashwaStore/games.json"
-        );
+        // Download to a temporary file and atomically replace the cache only after
+        // a complete successful response. A failed refresh must never destroy the
+        // last known-good catalogue used for offline startup.
+        const std::string catalog_cache = "/data/HashwaStore/games.json";
+        const std::string catalog_temp = catalog_cache + ".download.tmp";
+        remove(catalog_temp.c_str());
+        bool catalog_reachable = HttpDownloadFile(URL_GAMES_JSON, catalog_temp);
+        if (catalog_reachable) {
+            // A successful HTTP response can still be an HTML error page or
+            // malformed JSON. Never replace the offline cache with it.
+            try {
+                std::ifstream candidate(catalog_temp.c_str());
+                nlohmann::json parsed;
+                candidate >> parsed;
+                catalog_reachable = parsed.is_object() &&
+                    parsed.contains("games") && parsed["games"].is_array() &&
+                    !parsed["games"].empty();
+                if (catalog_reachable) {
+                    for (const auto& item : parsed["games"]) {
+                        if (!item.is_object()) { catalog_reachable = false; break; }
+                    }
+                }
+            } catch (const std::exception&) {
+                catalog_reachable = false;
+            }
+            if (!catalog_reachable) remove(catalog_temp.c_str());
+        }
+        if (catalog_reachable) {
+            if (std::rename(catalog_temp.c_str(), catalog_cache.c_str()) != 0) {
+                remove(catalog_temp.c_str());
+                catalog_reachable = false;
+            }
+        }
         if (startup_log.is_open()) {
-            startup_log << "Catalog HTTP fetch: " << (catalog_reachable ? "OK" : "FAILED") << std::endl;
+            startup_log << "Catalog HTTP fetch: " << (catalog_reachable ? "OK" : "FAILED; keeping previous cache") << std::endl;
             startup_log.flush();
         }
     }
@@ -592,8 +809,7 @@ int main(int argc, char* argv[]) {
     // 2. تحميل إعدادات المستخدم المحفوظة (اللغة، اللون، حجم الأغلفة)
     StoreSettings settings;
     settings.Load();
-    settings.current_lang = LANG_EN;
-    settings.Save();
+    // Keep the language loaded from persistent settings; never overwrite it on startup.
 
     StoreUI ui;
     std::string cached_search_query;
@@ -639,8 +855,8 @@ int main(int argc, char* argv[]) {
                             pad_direction_started[direction_slot] = now;
                             pad_direction_last_repeat[direction_slot] = now;
                         } else if (pressed && pad_direction_started[direction_slot] &&
-                                   now - pad_direction_started[direction_slot] >= 230 &&
-                                   now - pad_direction_last_repeat[direction_slot] >= 85) {
+                                   now - pad_direction_started[direction_slot] >= 180 &&
+                                   now - pad_direction_last_repeat[direction_slot] >= 65) {
                             emit = true;
                             pad_direction_last_repeat[direction_slot] = now;
                         } else if (!pressed) {
@@ -706,38 +922,69 @@ int main(int argc, char* argv[]) {
                     }
                     continue;
                 }
+                // A details dialog owns input until dismissed. Do not let tab,
+                // search or filter shortcuts change the item behind the dialog.
+                if (ui.show_game_modal &&
+                    event.cbutton.button != SDL_CONTROLLER_BUTTON_A &&
+                    event.cbutton.button != SDL_CONTROLLER_BUTTON_B &&
+                    event.cbutton.button != SDL_CONTROLLER_BUTTON_DPAD_LEFT &&
+                    event.cbutton.button != SDL_CONTROLLER_BUTTON_DPAD_RIGHT &&
+                    event.cbutton.button != SDL_CONTROLLER_BUTTON_DPAD_UP &&
+                    event.cbutton.button != SDL_CONTROLLER_BUTTON_DPAD_DOWN) {
+                    continue;
+                }
                 const std::vector<GameItem>& active_items = (ui.current_tab == 1) ? filtered_apps : filtered_games;
                 const int game_count = static_cast<int>(active_items.size());
                 switch (event.cbutton.button) {
                     case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:
                         ui.current_tab = (ui.current_tab > 0) ? ui.current_tab - 1 : 3;
+                        ui.selected_game_idx = 0;
                         ui.show_game_modal = false;
                         break;
                     case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:
                         ui.current_tab = (ui.current_tab < 3) ? ui.current_tab + 1 : 0;
+                        ui.selected_game_idx = 0;
                         ui.show_game_modal = false;
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
-                        if (ui.show_game_modal) ui.modal_option_idx = (ui.modal_option_idx + 1) % ModalOptionCount(active_items, ui.selected_game_idx);
-                        else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0 && (ui.selected_game_idx % 5) < 4 && ui.selected_game_idx + 1 < game_count) ++ui.selected_game_idx;
-                        else if (ui.current_tab == 3) { if (ui.selected_setting_idx == 0) settings.cover_size = (settings.cover_size == COVER_LARGE) ? COVER_SMALL : static_cast<CoverSize>(static_cast<int>(settings.cover_size) + 1); else settings.theme_index = (settings.theme_index + 1) % static_cast<int>(settings.themes.size()); settings.Save(); }
+                        if (ui.show_game_modal) {
+                            ui.modal_option_idx = std::min(ui.modal_option_idx + 1, ModalOptionCount(active_items, ui.selected_game_idx) - 1);
+                        }
+                        else if ((ui.current_tab == 0 || ui.current_tab == 1) && ui.selected_game_idx % 5 < 4 && ui.selected_game_idx + 1 < game_count) ++ui.selected_game_idx;
+                        else if (ui.current_tab == 3) ui.selected_setting_idx = std::min(2, ui.selected_setting_idx + 1);
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_DOWN:
-                        if (!ui.show_game_modal && (ui.current_tab == 0 || ui.current_tab == 1) && game_count > 5 && ui.selected_game_idx + 5 < game_count)
-                            ui.selected_game_idx += 5;
-                        else if (!ui.show_game_modal && ui.current_tab == 3) ui.selected_setting_idx = std::min(1, ui.selected_setting_idx + 1);
+                        if (ui.show_game_modal) {
+                            const int count = ModalOptionCount(active_items, ui.selected_game_idx);
+                            ui.modal_option_idx = std::min(ui.modal_option_idx + 1, count - 1);
+                        } else if (!ui.show_game_modal && (ui.current_tab == 0 || ui.current_tab == 1) &&
+                            ui.selected_game_idx / 5 < (game_count - 1) / 5)
+                            ui.selected_game_idx = std::min(ui.selected_game_idx + 5, game_count - 1);
+                        else if (!ui.show_game_modal && ui.current_tab == 3) {
+                            if (ui.selected_setting_idx == 0) settings.cover_size = (settings.cover_size == COVER_LARGE) ? COVER_SMALL : static_cast<CoverSize>(static_cast<int>(settings.cover_size) + 1);
+                            else if (ui.selected_setting_idx == 1) settings.theme_index = (settings.theme_index + 1) % static_cast<int>(settings.themes.size());
+                            else settings.current_lang = (settings.current_lang == LANG_AR) ? LANG_EN : LANG_AR;
+                            settings.Save();
+                        }
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_UP:
-                        if (!ui.show_game_modal && (ui.current_tab == 0 || ui.current_tab == 1) && ui.selected_game_idx >= 5)
+                        if (ui.show_game_modal) {
+                            ui.modal_option_idx = std::max(0, ui.modal_option_idx - 1);
+                        } else if (!ui.show_game_modal && (ui.current_tab == 0 || ui.current_tab == 1) && ui.selected_game_idx >= 5)
                             ui.selected_game_idx -= 5;
-                        else if (!ui.show_game_modal && ui.current_tab == 3) ui.selected_setting_idx = std::max(0, ui.selected_setting_idx - 1);
+                        else if (!ui.show_game_modal && ui.current_tab == 3) {
+                            if (ui.selected_setting_idx == 0) settings.cover_size = (settings.cover_size == COVER_SMALL) ? COVER_LARGE : static_cast<CoverSize>(static_cast<int>(settings.cover_size) - 1);
+                            else if (ui.selected_setting_idx == 1) settings.theme_index = (settings.theme_index + static_cast<int>(settings.themes.size()) - 1) % static_cast<int>(settings.themes.size());
+                            else settings.current_lang = (settings.current_lang == LANG_AR) ? LANG_EN : LANG_AR;
+                            settings.Save();
+                        }
                         break;
                     case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
                         if (ui.show_game_modal) {
                             const int option_count = ModalOptionCount(active_items, ui.selected_game_idx);
-                            ui.modal_option_idx = (ui.modal_option_idx + option_count - 1) % option_count;
-                        } else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0 && (ui.selected_game_idx % 5) > 0) --ui.selected_game_idx;
-                        else if (ui.current_tab == 3) { if (ui.selected_setting_idx == 0) settings.cover_size = (settings.cover_size == COVER_SMALL) ? COVER_LARGE : static_cast<CoverSize>(static_cast<int>(settings.cover_size) - 1); else settings.theme_index = (settings.theme_index + static_cast<int>(settings.themes.size()) - 1) % static_cast<int>(settings.themes.size()); settings.Save(); }
+                            ui.modal_option_idx = std::max(0, ui.modal_option_idx - 1);
+                        } else if ((ui.current_tab == 0 || ui.current_tab == 1) && ui.selected_game_idx > 0 && ui.selected_game_idx % 5 != 0) --ui.selected_game_idx;
+                        else if (ui.current_tab == 3) ui.selected_setting_idx = std::max(0, ui.selected_setting_idx - 1);
                         break;
                     case SDL_CONTROLLER_BUTTON_START:
                         ui.current_tab = 2;
@@ -776,6 +1023,11 @@ int main(int argc, char* argv[]) {
                                     selected.id + package_suffix;
                                 StartDownloadAndInstall(url, filename, selected.title_en);
                             }
+                        } else if (ui.current_tab == 3) {
+                            if (ui.selected_setting_idx == 0) settings.cover_size = (settings.cover_size == COVER_LARGE) ? COVER_SMALL : static_cast<CoverSize>(static_cast<int>(settings.cover_size) + 1);
+                            else if (ui.selected_setting_idx == 1) settings.theme_index = (settings.theme_index + 1) % static_cast<int>(settings.themes.size());
+                            else settings.current_lang = (settings.current_lang == LANG_AR) ? LANG_EN : LANG_AR;
+                            settings.Save();
                         } else if ((ui.current_tab == 0 || ui.current_tab == 1) && game_count > 0) {
                             ui.show_game_modal = true;
                             ui.modal_option_idx = 0;
@@ -812,6 +1064,19 @@ int main(int argc, char* argv[]) {
         SDL_RenderPresent(renderer);
         SDL_Delay(1); // Yield a tiny slice to the system without adding visible input latency.
     }
+
+    // Wait for the background transfer/installer hand-off before tearing down
+    // the shared HTTP and network services it may still be using.
+    pthread_t download_thread_to_join;
+    bool join_download_thread = false;
+    pthread_mutex_lock(&g_download_mutex);
+    if (g_download_thread_valid) {
+        download_thread_to_join = g_download_thread;
+        g_download_thread_valid = false;
+        join_download_thread = true;
+    }
+    pthread_mutex_unlock(&g_download_mutex);
+    if (join_download_thread) pthread_join(download_thread_to_join, nullptr);
 
     // تنظيف الموارد عند الإغلاق
     settings.Save();
