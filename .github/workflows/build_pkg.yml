@@ -2,7 +2,7 @@
 name: Build PS4 PKG
 on:
   push:
-    branches: [ "main", "feature/controller-ui-polish", "fix/arabic-typography-assets" ]
+    branches: [ "main", "feature/controller-ui-polish", "fix/arabic-typography-assets", "fix/pkg-binary-validation" ]
   workflow_dispatch:
 jobs:
   build:
@@ -65,7 +65,7 @@ jobs:
           PY
           python3 tools/validate_catalog.py server/games.json
           python3 tools/validate_package_identity.py src/config.h .github/workflows/build_pkg.yml server/version.json
-          python3 tools/validate_download_flow.py src/main.cpp
+          python3 tools/validate_download_flow.py src/main.cpp src/ui.cpp
           python3 -m venv /tmp/arabic-env
           /tmp/arabic-env/bin/pip install --disable-pip-version-check pillow arabic-reshaper python-bidi
           /tmp/arabic-env/bin/python tools/generate_arabic_assets.py server/games.json build/assets
@@ -150,6 +150,7 @@ jobs:
           )
           /tmp/pkg/PkgTool.Core pkg_build build/app.gp4 .
           mv IV0000-HSHW00002_00-HASHWASTORE00002.pkg Hashwa-Store.pkg
+          python3 tools/validate_built_pkg.py Hashwa-Store.pkg src/config.h
 
       - uses: actions/upload-artifact@v4
         with:
